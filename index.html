@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pemesanan Paket Menu 55k</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🍱 Paket Menu 55k</h1>
+            <p>Total pesanan harus tepat <strong>Rp 55.000</strong>. Pilih makanan dan minuman hingga totalnya pas.</p>
+        </header>
+
+        <form id="orderForm">
+            <div class="form-group">
+                <label for="nama">Nama Pemesan</label>
+                <select id="nama" required>
+                    <option value="" disabled selected>Pilih namamu...</option>
+                    <option value="Aldi">Aldi</option>
+                    <option value="Alex">Alex</option>
+                    <option value="Adul">Adul</option>
+                    <option value="Budi">Budi</option>
+                    <!-- Tambahkan nama temanmu di sini -->
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="makanan">Makanan Utama</label>
+                <select id="makanan" required>
+                    <option value="" disabled selected>Pilih makanan...</option>
+                </select>
+            </div>
+
+            <div id="recommendation-box" class="hidden">
+                <!-- Info rekomendasi akan muncul di sini -->
+            </div>
+
+            <div class="form-group">
+                <label for="minuman">Minuman (agar total tepat Rp55.000)</label>
+                <select id="minuman" required disabled>
+                    <option value="" disabled selected>Pilih makanan terlebih dahulu</option>
+                </select>
+            </div>
+
+            <div class="summary-box">
+                <div class="summary-row">
+                    <span>Total Target:</span>
+                    <strong>Rp 55.000</strong>
+                </div>
+                <div class="summary-row">
+                    <span>Total Pesananmu:</span>
+                    <strong id="total-harga">Rp 0</strong>
+                </div>
+                <div id="status-target" class="status-badge">Belum Memenuhi Target</div>
+            </div>
+
+            <button type="submit" id="submit-btn" disabled>Kirim Pesanan</button>
+        </form>
+
+        <div id="loading" class="hidden">Mengirim data ke Spreadsheet... 🚀</div>
+        <div id="success-msg" class="hidden">✅ Pesanan berhasil dicatat!</div>
+
+        <footer class="notes">
+            <p>gaush komen design ye. ini biar gampang ae nyatet nya</p>
+        </footer>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
