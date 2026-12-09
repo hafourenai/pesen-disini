@@ -42,8 +42,10 @@ const minumanMenu = [
 const el = {
   form: document.getElementById("orderForm"),
   nama: document.getElementById("nama"),
+  nameListMessage: document.getElementById("name-list-message"),
+  retryNameList: document.getElementById("retry-name-list"),
   manualGroup: document.getElementById("manual-name-group"),
-  manualName: document.getElementById("nama-manual"),
+  manualName: document.getElementById("nama-baru"),
   food: document.getElementById("makanan"),
   drink: document.getElementById("minuman"),
   recommendation: document.getElementById("recommendation-box"),
@@ -60,12 +62,51 @@ const el = {
   dialogImage: document.querySelector("#poster-dialog img")
 };
 
-const rupiah = (value) => new Intl.NumberFormat("id-ID", {
-  style: "currency", currency: "IDR", maximumFractionDigits: 0
-}).format(value);
+let pesertaDaftar = [];
 
 function findItem(menu, name) {
   return menu.find((item) => item.nama === name);
+}
+
+function renderDaftarNama(selectedValue = "") {
+  el.nama.replaceChildren(new Option("Pilih namamu", ""));
+  pesertaDaftar.forEach((item) => {
+    const option = document.createElement("option");
+    option.value = item.nama;
+    const statusLabel = item.status === "Sudah" ? "Sudah pesan" : "Belum pesan";
+    option.textContent = `${item.nama} — ${statusLabel}`;
+    el.nama.append(option);
+  });
+  el.nama.append(new Option("+ Nama lain (Tambah baru)", "__NEW__"));
+  el.nama.disabled = false;
+  if (selectedValue && [...el.nama.options].some((option) => option.value === selectedValue)) {
+    el.nama.value = selectedValue;
+  }
+}
+
+async function loadDaftarNama(preferredName = "") {
+  const previousName = preferredName || el.nama.value;
+  el.nama.disabled = true;
+  el.nama.replaceChildren(new Option("Memuat daftar nama...", ""));
+  el.nameListMessage.classList.add("hidden");
+  el.retryNameList.classList.add("hidden");
+  try {
+    const response = await fetch(GAS_URL, { method: "GET" });
+    if (!response.ok) throw new Error("Daftar nama belum dapat dimuat.");
+    const data = await response.json();
+    if (data?.status !== "sukses" || !Array.isArray(data.peserta)) {
+      throw new Error("Format daftar nama dari server tidak sesuai.");
+    }
+    pesertaDaftar = data.peserta.filter((item) => item && typeof item.nama === "string" && item.nama.trim());
+    renderDaftarNama(previousName);
+    setNameVisibility();
+  } catch (error) {
+    el.nama.disabled = true;
+    el.nama.replaceChildren(new Option("Daftar nama tidak tersedia", ""));
+    el.nameListMessage.textContent = "Tidak dapat memuat daftar nama. Periksa koneksi lalu coba muat ulang halaman.";
+    el.nameListMessage.classList.remove("hidden");
+    el.retryNameList.classList.remove("hidden");
+  }
 }
 
 function makeOption(item) {
@@ -82,7 +123,7 @@ function fillSelect(select, menu, placeholder, selectedName = "") {
 }
 
 function getOrderName() {
-  return el.nama.value === "__lainnya" ? el.manualName.value.trim() : el.nama.value;
+  return el.nama.value === "__NEW__" ? el.manualName.value.trim() : el.nama.value;
 }
 
 function getSelectedItems() {
@@ -111,10 +152,10 @@ function updateRecommendation(anchor) {
     const matchNames = matches.map((item) => item.nama).join(", ");
     const strong = document.createElement("strong");
     strong.textContent = matchNames;
-    const tail = document.createTextNode(` agar subtotal ${rupiah(TARGET_SUBTOTAL)} dan total setelah pajak ${rupiah(TARGET_FINAL)}.`);
+    const tail = document.createTextNode(" sebagai pasangan menu yang sesuai.");
     el.recommendation.replaceChildren(lead, strong, tail);
   } else {
-    el.recommendation.textContent = `Belum ada ${targetLabel} yang dapat dipasangkan dengan ${source.nama} untuk mencapai subtotal ${rupiah(TARGET_SUBTOTAL)}. Coba pilihan lain.`;
+    el.recommendation.textContent = `Belum ada ${targetLabel} yang dapat dipasangkan dengan ${source.nama}. Coba pilihan lain.`;
   }
 }
 
@@ -132,10 +173,10 @@ function updateSummary() {
   el.status.classList.remove("ok", "error");
   if (isValid) {
     el.status.classList.add("ok");
-    el.status.textContent = "Paket sesuai — termasuk pajak 10%";
+    el.status.textContent = "Paket sesuai kriteria";
   } else if (food && drink) {
     el.status.classList.add("error");
-    el.status.textContent = `Pasangan belum sesuai — subtotal ${rupiah(subtotal)}`;
+    el.status.textContent = `Paket belum sesuai kriteria. Pilih pasangan menu yang tepat`;
   } else if (food || drink) {
     el.status.textContent = "Pilih satu makanan dan satu minuman";
   } else {
@@ -156,7 +197,7 @@ function clearMessage() {
 }
 
 function setNameVisibility() {
-  const isManual = el.nama.value === "__lainnya";
+  const isManual = el.nama.value === "__NEW__";
   el.manualGroup.classList.toggle("hidden", !isManual);
   el.manualName.required = isManual;
   if (!isManual) el.manualName.value = "";
@@ -251,7 +292,7 @@ async function submitOrder(event) {
     try {
       result = await response.json();
     } catch {
-      throw new Error("Respons server tidak dapat dibaca. Pesanan belum terkonfirmasi; periksa koneksi atau hubungi staf.");
+      throw new Error("Respons server tidak dapat dibaca. Pesanan belum terkonfirmasi; periksa koneksi atau hubungi Aldi.");
     }
 
     if (!response.ok) {
@@ -259,15 +300,16 @@ async function submitOrder(event) {
     }
     if (result?.status === "sukses") {
       setMessage(result.pesan || result.message || "Pesanan berhasil dicatat. Terima kasih!", "success");
+      await loadDaftarNama(payload.nama);
     } else if (result?.status === "ditolak" || result?.status === "gagal") {
       setMessage(result.pesan || result.message || "Pesanan belum berhasil dicatat. Silakan periksa pilihan lalu coba lagi.", "error");
     } else {
-      setMessage("Respons server tidak dikenali. Pesanan belum terkonfirmasi; silakan cek ke staf sebelum mengirim ulang.", "error");
+      setMessage("Respons server tidak dikenali. Pesanan belum terkonfirmasi; silakan chat Aldi sebelum mengirim ulang.", "error");
     }
   } catch (error) {
     const networkIssue = error instanceof TypeError;
     setMessage(networkIssue
-      ? "Koneksi atau izin CORS bermasalah. Pesanan belum dapat dikonfirmasi—jangan kirim ulang sebelum mengecek ke staf."
+      ? "Koneksi atau izin CORS bermasalah. Pesanan belum dapat dikonfirmasi—jangan kirim ulang sebelum chat Aldi."
       : (error.message || "Terjadi kendala saat mengirim. Pesanan belum terkonfirmasi."), "error");
   } finally {
     el.submit.classList.remove("is-loading");
@@ -310,6 +352,12 @@ el.manualName.addEventListener("input", () => { updateSummary(); clearMessage();
 el.food.addEventListener("change", selectFood);
 el.drink.addEventListener("change", selectDrink);
 el.reset.addEventListener("click", resetChoices);
+el.retryNameList.addEventListener("click", () => loadDaftarNama());
 el.form.addEventListener("submit", submitOrder);
 configurePosters();
 updateSummary();
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", () => loadDaftarNama(), { once: true });
+} else {
+  loadDaftarNama();
+}

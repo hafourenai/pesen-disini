@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#EDE1CC">
-  <meta name="description" content="Pesan Paket Hemat Frekuensi Kitchen & Space. Pilih makanan dan minuman dengan total Rp55.000 termasuk pajak.">
-  <title>Paket Hemat — Frekuensi Kitchen &amp; Space</title>
+  <meta name="description" content="Pesan makanan dan minuman favoritmu di Frekuensi Kitchen & Space.">
+  <title>Paket Menu — Frekuensi Kitchen &amp; Space</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Lobster+Two:wght@700&family=Oswald:wght@700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -20,10 +20,10 @@
           <div class="wordmark"><span>frekuensi</span><small>KITCHEN &amp; SPACE</small></div>
           <svg class="zigzag" viewBox="0 0 180 32" role="img" aria-label="Ornamen zig-zag"><path d="M1 2 16 17 31 2 46 17 61 2 76 17 91 2 106 17 121 2 136 17 151 2 166 17 179 4M1 30 16 15 31 30 46 15 61 30 76 15 91 30 106 15 121 30 136 15 151 30 166 15 179 28"/></svg>
         </div>
-        <p class="eyebrow">Pilihan makan yang pas, setiap hari</p>
-        <h1>PAKET HEMAT</h1>
+        <p class="eyebrow">Silahkan pilih paket menu yang Anda inginkan</p>
+        <h1>PAKET MENU</h1>
         <div class="double-divider"><span></span><strong>MENU UTAMA + MINUMAN</strong><span></span></div>
-        <p class="intro">Pilih makanan atau minuman favoritmu — pasangan otomatis disesuaikan agar pas paket (sudah termasuk pajak 10%).</p>
+        <p class="intro">Pilih makanan atau minuman favoritmu — pasangan otomatis disesuaikan.</p>
       </header>
 
       <section class="poster-section" aria-labelledby="poster-heading">
@@ -53,17 +53,15 @@
         <form id="orderForm" novalidate>
           <div class="form-group">
             <label for="nama">Nama pemesan</label>
-            <select id="nama" name="nama" required>
-              <option value="">Pilih namamu</option>
-              <option value="Aldi">Aldi</option>
-              <option value="Alex">Alex</option>
-              <option value="Adul">Adul</option>
-              <option value="__lainnya">Nama lain...</option>
+            <select id="nama" name="nama" required disabled>
+              <option value="">Memuat daftar nama...</option>
             </select>
+            <p id="name-list-message" class="name-list-message hidden" role="status" aria-live="polite"></p>
+            <button id="retry-name-list" class="text-button hidden" type="button">Coba muat ulang daftar</button>
           </div>
           <div class="form-group hidden" id="manual-name-group">
-            <label for="nama-manual">Tulis nama pemesan</label>
-            <input id="nama-manual" name="nama-manual" type="text" maxlength="60" autocomplete="name" placeholder="Nama lengkap">
+            <label for="nama-baru">Nama baru</label>
+            <input id="nama-baru" name="nama-baru" type="text" maxlength="60" autocomplete="name" placeholder="Ketik namamu...">
           </div>
 
           <div class="selection-intro">
@@ -91,16 +89,16 @@
             <div class="receipt-row"><span>Minuman</span><strong id="summary-drink">—</strong></div>
             <div class="receipt-rule"></div>
             <div id="status-target" class="status-badge" role="status" aria-live="polite">Pilih makanan dan minuman</div>
-            <p class="tax-note">Harga paket sudah termasuk pajak 10%</p>
+            <p class="tax-note">Pilihan menu dicatat untuk pesananmu.</p>
           </section>
 
           <button type="submit" id="submit-btn" disabled><span class="button-label">Kirim pesanan</span><span class="button-spinner" aria-hidden="true"></span></button>
           <div id="form-message" class="form-message hidden" role="status" aria-live="polite"></div>
         </form>
       </section>
-      <p class="page-note">Satu makanan + satu minuman. Total paket termasuk pajak.</p>
+      <p class="page-note">Utamakan Fungsi. Jadi Jangan Banyak Komenin Design</p>
     </div>
-    <footer class="ribbon">Berlaku Setiap Hari <span aria-hidden="true">•</span> Frekuensi Kitchen &amp; Space</footer>
+    <footer class="ribbon"> Silahkan Hubungi Aldi Jika Terdapat Kendala <span aria-hidden="true">•</span> Love U All </footer>
   </main>
 
   <dialog id="poster-dialog" class="poster-dialog" aria-label="Poster menu diperbesar">
