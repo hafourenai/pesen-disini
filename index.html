@@ -1,72 +1,112 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pemesanan Paket Menu 55k</title>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#EDE1CC">
+  <meta name="description" content="Pesan Paket Hemat Frekuensi Kitchen & Space. Pilih makanan dan minuman dengan total Rp55.000 termasuk pajak.">
+  <title>Paket Hemat — Frekuensi Kitchen &amp; Space</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lobster+Two:wght@700&family=Oswald:wght@700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="container">
-        <header>
-            <h1>🍱 Paket Menu 55k</h1>
-            <p>Total pesanan harus tepat <strong>Rp 55.000</strong>. Pilih makanan dan minuman hingga totalnya pas.</p>
-        </header>
+  <main class="page-shell">
+    <div class="page-frame">
+      <header class="editorial-header">
+        <div class="brand-row" aria-label="Frekuensi Kitchen & Space">
+          <svg class="zigzag" viewBox="0 0 180 32" role="img" aria-label="Ornamen zig-zag"><path d="M1 2 16 17 31 2 46 17 61 2 76 17 91 2 106 17 121 2 136 17 151 2 166 17 179 4M1 30 16 15 31 30 46 15 61 30 76 15 91 30 106 15 121 30 136 15 151 30 166 15 179 28"/></svg>
+          <div class="wordmark"><span>frekuensi</span><small>KITCHEN &amp; SPACE</small></div>
+          <svg class="zigzag" viewBox="0 0 180 32" role="img" aria-label="Ornamen zig-zag"><path d="M1 2 16 17 31 2 46 17 61 2 76 17 91 2 106 17 121 2 136 17 151 2 166 17 179 4M1 30 16 15 31 30 46 15 61 30 76 15 91 30 106 15 121 30 136 15 151 30 166 15 179 28"/></svg>
+        </div>
+        <p class="eyebrow">Pilihan makan yang pas, setiap hari</p>
+        <h1>PAKET HEMAT</h1>
+        <div class="double-divider"><span></span><strong>MENU UTAMA + MINUMAN</strong><span></span></div>
+        <p class="intro">Pilih makanan atau minuman favoritmu — pasangan otomatis disesuaikan agar pas paket (sudah termasuk pajak 10%).</p>
+      </header>
 
-        <form id="orderForm">
-            <div class="form-group">
-                <label for="nama">Nama Pemesan</label>
-                <select id="nama" required>
-                    <option value="" disabled selected>Pilih namamu...</option>
-                    <option value="Aldi">Aldi</option>
-                    <option value="Alex">Alex</option>
-                    <option value="Adul">Adul</option>
-                    <option value="Budi">Budi</option>
-                    <!-- Tambahkan nama temanmu di sini -->
-                </select>
-            </div>
+      <section class="poster-section" aria-labelledby="poster-heading">
+        <div class="section-heading">
+          <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="m4 16 5-5 3 3 3-4 5 6M8 8h.01"/></svg>
+          <h2 id="poster-heading">Lihat poster menu</h2>
+        </div>
+        <div class="poster-tabs" role="tablist" aria-label="Pilih seri poster">
+          <button class="poster-tab is-active" type="button" role="tab" aria-selected="true" data-poster="menu1.jpeg" data-label="Seri 01">Seri 01</button>
+          <button class="poster-tab" type="button" role="tab" aria-selected="false" data-poster="menu2.jpeg" data-label="Seri 02">Seri 02</button>
+        </div>
+        <button class="poster-preview" type="button" aria-label="Perbesar poster Seri 01">
+          <img src="menu1.jpeg" alt="Poster menu Frekuensi Kitchen & Space, Seri 01" loading="lazy">
+          <span class="zoom-note">Ketuk poster untuk memperbesar</span>
+        </button>
+      </section>
 
-            <div class="form-group">
-                <label for="makanan">Makanan Utama</label>
-                <select id="makanan" required>
-                    <option value="" disabled selected>Pilih makanan...</option>
-                </select>
-            </div>
+      <section class="order-card" aria-labelledby="order-heading">
+        <div class="card-heading">
+          <div>
+            <p class="eyebrow">Catat pesananmu</p>
+            <h2 id="order-heading">Pilih paket</h2>
+          </div>
+          <svg class="line-icon bowl-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 14h24c-1 8-5 12-12 12S5 22 4 14Z"/><path d="M7 14c1-4 5-6 9-6s8 2 9 6M10 10l-2-3m8 2V5m7 5 2-3M8 18h16M12 23h8"/></svg>
+        </div>
 
-            <div id="recommendation-box" class="hidden">
-                <!-- Info rekomendasi akan muncul di sini -->
-            </div>
+        <form id="orderForm" novalidate>
+          <div class="form-group">
+            <label for="nama">Nama pemesan</label>
+            <select id="nama" name="nama" required>
+              <option value="">Pilih namamu</option>
+              <option value="Aldi">Aldi</option>
+              <option value="Alex">Alex</option>
+              <option value="Adul">Adul</option>
+              <option value="__lainnya">Nama lain...</option>
+            </select>
+          </div>
+          <div class="form-group hidden" id="manual-name-group">
+            <label for="nama-manual">Tulis nama pemesan</label>
+            <input id="nama-manual" name="nama-manual" type="text" maxlength="60" autocomplete="name" placeholder="Nama lengkap">
+          </div>
 
-            <div class="form-group">
-                <label for="minuman">Minuman (agar total tepat Rp55.000)</label>
-                <select id="minuman" required disabled>
-                    <option value="" disabled selected>Pilih makanan terlebih dahulu</option>
-                </select>
-            </div>
+          <div class="selection-intro">
+            <span class="selection-kicker">Bebas mulai dari mana</span>
+            <button id="resetChoices" class="text-button" type="button">Reset pilihan</button>
+          </div>
+          <div class="form-group">
+            <label for="makanan"><span class="label-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 11h16c-.7 6-3.4 9-8 9s-7.3-3-8-9ZM7 11c.5-3 2.3-5 5-5s4.5 2 5 5M8 15h8M10 3v2m4-2v2"/></svg></span>Makanan utama</label>
+            <select id="makanan" name="makanan">
+              <option value="">Pilih makanan</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="minuman"><span class="label-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 4h12l-1 16H7L6 4ZM8 8h8M9 16h6M9 2v2m6-2v2m2 4 3-4"/></svg></span>Minuman</label>
+            <select id="minuman" name="minuman">
+              <option value="">Pilih minuman</option>
+            </select>
+          </div>
+          <aside id="recommendation-box" class="recommendation hidden" aria-live="polite"></aside>
 
-            <div class="summary-box">
-                <div class="summary-row">
-                    <span>Total Target:</span>
-                    <strong>Rp 55.000</strong>
-                </div>
-                <div class="summary-row">
-                    <span>Total Pesananmu:</span>
-                    <strong id="total-harga">Rp 0</strong>
-                </div>
-                <div id="status-target" class="status-badge">Belum Memenuhi Target</div>
-            </div>
+          <section class="receipt" aria-labelledby="receipt-heading">
+            <div class="receipt-top"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-2-1.5L15 21l-3-1.5L9 21l-2-1.5L5 21V3Z"/><path d="M8 8h8M8 12h8M8 16h4"/></svg><h3 id="receipt-heading">Ringkasan pesanan</h3></div>
+            <div class="receipt-row"><span>Nama</span><strong id="summary-name">—</strong></div>
+            <div class="receipt-row"><span>Makanan</span><strong id="summary-food">—</strong></div>
+            <div class="receipt-row"><span>Minuman</span><strong id="summary-drink">—</strong></div>
+            <div class="receipt-rule"></div>
+            <div id="status-target" class="status-badge" role="status" aria-live="polite">Pilih makanan dan minuman</div>
+            <p class="tax-note">Harga paket sudah termasuk pajak 10%</p>
+          </section>
 
-            <button type="submit" id="submit-btn" disabled>Kirim Pesanan</button>
+          <button type="submit" id="submit-btn" disabled><span class="button-label">Kirim pesanan</span><span class="button-spinner" aria-hidden="true"></span></button>
+          <div id="form-message" class="form-message hidden" role="status" aria-live="polite"></div>
         </form>
-
-        <div id="loading" class="hidden">Mengirim data ke Spreadsheet... 🚀</div>
-        <div id="success-msg" class="hidden">✅ Pesanan berhasil dicatat!</div>
-
-        <footer class="notes">
-            <p>gaush komen design ye. ini biar gampang ae nyatet nya</p>
-        </footer>
+      </section>
+      <p class="page-note">Satu makanan + satu minuman. Total paket termasuk pajak.</p>
     </div>
+    <footer class="ribbon">Berlaku Setiap Hari <span aria-hidden="true">•</span> Frekuensi Kitchen &amp; Space</footer>
+  </main>
 
-    <script src="script.js"></script>
+  <dialog id="poster-dialog" class="poster-dialog" aria-label="Poster menu diperbesar">
+    <button class="dialog-close" type="button" aria-label="Tutup poster">Tutup</button>
+    <img src="menu1.jpeg" alt="Poster menu Frekuensi Kitchen & Space diperbesar">
+  </dialog>
+  <script src="script.js" defer></script>
 </body>
 </html>

@@ -1,189 +1,315 @@
 const GAS_URL = "https://script.google.com/macros/s/AKfycby8zw5RffYJnqr_BOt-WUL3ddwG1Tchx2reHM1BTRagcKFa8LL9yYAuwap3r1PfqGo/exec";
-const TARGET_HARGA = 55000;
+const TAX_RATE = 0.10;
+const TARGET_SUBTOTAL = 50000;
+const TARGET_FINAL = 55000;
 
-// DATABASE MENU 
-const dataMakanan = [
-    { nama: "Nasi Goreng", harga: 28000 },
-    { nama: "Mie Goreng", harga: 28000 },
-    { nama: "Kwetiau Goreng", harga: 28000 },
-    { nama: "Risol Rogut + Pancong", harga: 33000 },
-    { nama: "Chicken Katsu", harga: 30000 },
-    { nama: "Chicken Teriyaki", harga: 30000 },
-    { nama: "Nasi Ayam Rica", harga: 35000 },
-    { nama: "Nasi Tuna Rica", harga: 35000 },
-    { nama: "Nasi Paru Lengkuas", harga: 35000 },
-    { nama: "Mie Ayam Chili Oil", harga: 35000 },
-    { nama: "Beef Bulgogi", harga: 38000 },
-    { nama: "Spaghetti Bolognese", harga: 45000 },
-    { nama: "Dimsum Ori", harga: 25000 },
-    { nama: "Ramen Spicy", harga: 25000 },
-    { nama: "Sate Taichan", harga: 30000 },
-    { nama: "Indomie Goreng Telur", harga: 20000 }
+const makananMenu = [
+  { nama: "Indomie Goreng Telur", harga: 20000 },
+  { nama: "Ramen Spicy", harga: 25000 },
+  { nama: "Ramen Creamy", harga: 25000 },
+  { nama: "Nasi Goreng", harga: 28000 },
+  { nama: "Mie Goreng Frekuensi", harga: 28000 },
+  { nama: "Kwetiau Goreng", harga: 28000 },
+  { nama: "Chicken Katsu", harga: 30000 },
+  { nama: "Chicken Teriyaki", harga: 30000 },
+  { nama: "Sate Taichan", harga: 30000 },
+  { nama: "Nasi Ayam Rica", harga: 35000 },
+  { nama: "Nasi Tuna Rica", harga: 35000 },
+  { nama: "Nasi Ayam Lengkuas", harga: 35000 },
+  { nama: "Nasi Paru Lengkuas", harga: 35000 },
+  { nama: "Mie Ayam Chili Oil", harga: 35000 },
+  { nama: "Burger & Kentang", harga: 35000 },
+  { nama: "Dry Beef Ramen", harga: 40000 }
 ];
 
-const dataMinuman = [
-    { nama: "Air Mineral", harga: 10000 },
-    { nama: "Ice/Hot Tea", harga: 15000 },
-    { nama: "Ice/Hot Lemon Tea", harga: 20000 },
-    { nama: "Jeruk Panas", harga: 20000 },
-    { nama: "Ice/Hot Tea Jumbo", harga: 20000 },
-    { nama: "Honey Lemon Ginger Tea", harga: 22000 },
-    { nama: "Kopi Sinyal", harga: 25000 },
-    { nama: "Ice/Hot Cafe Latte", harga: 25000 },
-    { nama: "Ice/Hot Cappucino", harga: 25000 },
-    { nama: "Ice/Hot Lyche Tea", harga: 27000 },
-    { nama: "Ice/Hot Matcha Latte", harga: 27000 },
-    { nama: "Ice/Hot Choco Latte", harga: 27000 },
-    { nama: "Kopi Satelit", harga: 27000 },
-    { nama: "Kopi Gelombang", harga: 30000 },
-    { nama: "Ice/Hot Mocchacino", harga: 30000 },
-    { nama: "Coffee Rum Latte", harga: 30000 },
-    { nama: "Mocktail Bloody Merry", harga: 35000 }
+const minumanMenu = [
+  { nama: "Air Mineral", harga: 10000 },
+  { nama: "Ice/Hot Tea", harga: 15000 },
+  { nama: "Ice/Hot Lemon Tea", harga: 20000 },
+  { nama: "Ice/Hot Tea Jumbo", harga: 20000 },
+  { nama: "Jeruk Panas", harga: 20000 },
+  { nama: "Honey Lemon Ginger Tea", harga: 22000 },
+  { nama: "Kopi Sinyal", harga: 25000 },
+  { nama: "Ice/Hot Café Latte", harga: 25000 },
+  { nama: "Ice/Hot Cappucino", harga: 25000 },
+  { nama: "Vietnam Drip", harga: 25000 },
+  { nama: "Ice/Hot Tea 1 Liter", harga: 25000 },
+  { nama: "Kopi Gelombang", harga: 30000 },
+  { nama: "Ice/Hot Mocchacino", harga: 30000 },
+  { nama: "Coffee Rum Latte", harga: 30000 }
 ];
 
-// ELEMEN DOM 
-const elMakanan = document.getElementById('makanan');
-const elMinuman = document.getElementById('minuman');
-const elRecBox = document.getElementById('recommendation-box');
-const elTotalHarga = document.getElementById('total-harga');
-const elStatusTarget = document.getElementById('status-target');
-const btnSubmit = document.getElementById('submit-btn');
+const el = {
+  form: document.getElementById("orderForm"),
+  nama: document.getElementById("nama"),
+  manualGroup: document.getElementById("manual-name-group"),
+  manualName: document.getElementById("nama-manual"),
+  food: document.getElementById("makanan"),
+  drink: document.getElementById("minuman"),
+  recommendation: document.getElementById("recommendation-box"),
+  summaryName: document.getElementById("summary-name"),
+  summaryFood: document.getElementById("summary-food"),
+  summaryDrink: document.getElementById("summary-drink"),
+  status: document.getElementById("status-target"),
+  submit: document.getElementById("submit-btn"),
+  message: document.getElementById("form-message"),
+  reset: document.getElementById("resetChoices"),
+  posterPreview: document.querySelector(".poster-preview"),
+  posterTabs: [...document.querySelectorAll(".poster-tab")],
+  dialog: document.getElementById("poster-dialog"),
+  dialogImage: document.querySelector("#poster-dialog img")
+};
 
-// INISIALISASI
-function init() {
-    // Populate Makanan
-    dataMakanan.forEach(m => {
-        let opt = document.createElement('option');
-        opt.value = m.nama;
-        opt.dataset.harga = m.harga;
-        opt.textContent = `${m.nama} (Rp ${m.harga.toLocaleString('id-ID')})`;
-        elMakanan.appendChild(opt);
-    });
+const rupiah = (value) => new Intl.NumberFormat("id-ID", {
+  style: "currency", currency: "IDR", maximumFractionDigits: 0
+}).format(value);
+
+function findItem(menu, name) {
+  return menu.find((item) => item.nama === name);
 }
 
-// LOGIKA REKOMENDASI
-elMakanan.addEventListener('change', function() {
-    const hargaMakanan = parseInt(this.options[this.selectedIndex].dataset.harga);
-    const sisaBudget = TARGET_HARGA - hargaMakanan;
-    
-    // Tampilkan pesan rekomendasi
-    elRecBox.classList.remove('hidden');
-    elRecBox.innerHTML = `Sisa budget untuk mencapai 55k adalah <strong>Rp ${sisaBudget.toLocaleString('id-ID')}</strong>. Silakan pilih minuman rekomendasi di bawah.`;
-    
-    // Reset minuman & enable
-    elMinuman.innerHTML = '<option value="" disabled selected>Pilih minuman...</option>';
-    elMinuman.disabled = false;
-    
-    // Hanya tampilkan minuman yang membuat total tepat Rp55.000.
-    const minumanPas = dataMinuman.filter(m => m.harga === sisaBudget);
-
-    if (minumanPas.length > 0) {
-        minumanPas.forEach(m => {
-            const opt = document.createElement('option');
-            opt.value = m.nama;
-            opt.dataset.harga = m.harga;
-            opt.textContent = `${m.nama} (Rp ${m.harga.toLocaleString('id-ID')})`;
-            elMinuman.appendChild(opt);
-        });
-        elRecBox.innerHTML = `Pilih salah satu minuman berikut untuk total tepat <strong>Rp ${TARGET_HARGA.toLocaleString('id-ID')}</strong>.`;
-    } else {
-        elMinuman.disabled = true;
-        elMinuman.innerHTML = '<option value="" disabled selected>Tidak ada kombinasi yang pas</option>';
-        elRecBox.innerHTML = `Maaf, tidak ada minuman yang tersedia seharga Rp ${sisaBudget.toLocaleString('id-ID')}. Pilihan makanan ini tidak bisa mencapai total tepat Rp ${TARGET_HARGA.toLocaleString('id-ID')}.`;
-    }
-
-    kalkulasiTotal();
-});
-
-elMinuman.addEventListener('change', kalkulasiTotal);
-
-// HITUNG TOTAL
-function kalkulasiTotal() {
-    btnSubmit.disabled = true;
-
-    if (!elMakanan.value || !elMinuman.value) {
-        elTotalHarga.textContent = 'Rp 0';
-        elStatusTarget.textContent = 'Belum memenuhi total tepat';
-        elStatusTarget.className = 'status-badge';
-        return;
-    }
-
-    const hMakanan = Number(elMakanan.options[elMakanan.selectedIndex].dataset.harga);
-    const hMinuman = Number(elMinuman.options[elMinuman.selectedIndex].dataset.harga);
-    const total = hMakanan + hMinuman;
-
-    elTotalHarga.textContent = `Rp ${total.toLocaleString('id-ID')}`;
-
-    if (total === TARGET_HARGA) {
-        elStatusTarget.textContent = '✅ Total tepat Rp55.000';
-        elStatusTarget.className = 'status-badge ok';
-        btnSubmit.disabled = false;
-    } else {
-        const selisih = Math.abs(TARGET_HARGA - total);
-        elStatusTarget.textContent = total < TARGET_HARGA
-            ? `Kurang Rp ${selisih.toLocaleString('id-ID')}`
-            : `Lebih Rp ${selisih.toLocaleString('id-ID')}`;
-        elStatusTarget.className = 'status-badge';
-    }
+function makeOption(item) {
+  const option = document.createElement("option");
+  option.value = item.nama;
+  option.textContent = item.nama;
+  return option;
 }
 
-// --- SUBMIT DATA KE SPREADSHEET ---
-document.getElementById('orderForm').addEventListener('submit', function(e) {
-    e.preventDefault();
-    
-    const namaPemesan = document.getElementById('nama').value;
-    const hMakanan = Number(elMakanan.options[elMakanan.selectedIndex]?.dataset.harga);
-    const hMinuman = Number(elMinuman.options[elMinuman.selectedIndex]?.dataset.harga);
-    const total = hMakanan + hMinuman;
+function fillSelect(select, menu, placeholder, selectedName = "") {
+  select.replaceChildren(new Option(placeholder, ""));
+  menu.forEach((item) => select.append(makeOption(item)));
+  select.value = menu.some((item) => item.nama === selectedName) ? selectedName : "";
+}
 
-    if (!namaPemesan || !Number.isFinite(hMakanan) || !Number.isFinite(hMinuman) || total !== TARGET_HARGA) {
-        kalkulasiTotal();
-        return;
+function getOrderName() {
+  return el.nama.value === "__lainnya" ? el.manualName.value.trim() : el.nama.value;
+}
+
+function getSelectedItems() {
+  return {
+    food: findItem(makananMenu, el.food.value),
+    drink: findItem(minumanMenu, el.drink.value)
+  };
+}
+
+function updateRecommendation(anchor) {
+  const { food, drink } = getSelectedItems();
+  if (!anchor || (anchor === "food" && !food) || (anchor === "drink" && !drink)) {
+    el.recommendation.classList.add("hidden");
+    el.recommendation.replaceChildren();
+    return;
+  }
+
+  const source = anchor === "food" ? food : drink;
+  const oppositeMenu = anchor === "food" ? minumanMenu : makananMenu;
+  const matches = oppositeMenu.filter((item) => source.harga + item.harga === TARGET_SUBTOTAL);
+  const targetLabel = anchor === "food" ? "minuman" : "makanan";
+
+  el.recommendation.classList.remove("hidden");
+  if (matches.length) {
+    const lead = document.createTextNode(`${source.nama} cocok dipasangkan dengan `);
+    const matchNames = matches.map((item) => item.nama).join(", ");
+    const strong = document.createElement("strong");
+    strong.textContent = matchNames;
+    const tail = document.createTextNode(` agar subtotal ${rupiah(TARGET_SUBTOTAL)} dan total setelah pajak ${rupiah(TARGET_FINAL)}.`);
+    el.recommendation.replaceChildren(lead, strong, tail);
+  } else {
+    el.recommendation.textContent = `Belum ada ${targetLabel} yang dapat dipasangkan dengan ${source.nama} untuk mencapai subtotal ${rupiah(TARGET_SUBTOTAL)}. Coba pilihan lain.`;
+  }
+}
+
+function updateSummary() {
+  const { food, drink } = getSelectedItems();
+  const name = getOrderName();
+  el.summaryName.textContent = name || "—";
+  el.summaryFood.textContent = food?.nama || "—";
+  el.summaryDrink.textContent = drink?.nama || "—";
+
+  const subtotal = (food?.harga || 0) + (drink?.harga || 0);
+  const isComplete = Boolean(name && food && drink);
+  const isValid = isComplete && subtotal === TARGET_SUBTOTAL && Math.round(subtotal * TAX_RATE) === 5000 && subtotal + Math.round(subtotal * TAX_RATE) === TARGET_FINAL;
+
+  el.status.classList.remove("ok", "error");
+  if (isValid) {
+    el.status.classList.add("ok");
+    el.status.textContent = "Paket sesuai — termasuk pajak 10%";
+  } else if (food && drink) {
+    el.status.classList.add("error");
+    el.status.textContent = `Pasangan belum sesuai — subtotal ${rupiah(subtotal)}`;
+  } else if (food || drink) {
+    el.status.textContent = "Pilih satu makanan dan satu minuman";
+  } else {
+    el.status.textContent = "Pilih makanan dan minuman";
+  }
+  el.submit.disabled = !isValid;
+  return isValid;
+}
+
+function setMessage(message, type) {
+  el.message.textContent = message;
+  el.message.className = `form-message ${type}`;
+}
+
+function clearMessage() {
+  el.message.textContent = "";
+  el.message.className = "form-message hidden";
+}
+
+function setNameVisibility() {
+  const isManual = el.nama.value === "__lainnya";
+  el.manualGroup.classList.toggle("hidden", !isManual);
+  el.manualName.required = isManual;
+  if (!isManual) el.manualName.value = "";
+  updateSummary();
+}
+
+function selectFood() {
+  const food = findItem(makananMenu, el.food.value);
+  const previousDrink = el.drink.value;
+  if (food) {
+    const validDrinks = minumanMenu.filter((item) => food.harga + item.harga === TARGET_SUBTOTAL);
+    const remainder = minumanMenu.filter((item) => !validDrinks.includes(item));
+    fillSelect(el.drink, [...validDrinks, ...remainder], "Pilih minuman", previousDrink);
+    if (previousDrink && !validDrinks.some((item) => item.nama === previousDrink)) el.drink.value = "";
+    updateRecommendation("food");
+  } else {
+    fillSelect(el.drink, minumanMenu, "Pilih minuman", previousDrink);
+    updateRecommendation("");
+  }
+  clearMessage();
+  updateSummary();
+}
+
+function selectDrink() {
+  const drink = findItem(minumanMenu, el.drink.value);
+  const previousFood = el.food.value;
+  if (drink) {
+    const validFoods = makananMenu.filter((item) => item.harga + drink.harga === TARGET_SUBTOTAL);
+    const remainder = makananMenu.filter((item) => !validFoods.includes(item));
+    fillSelect(el.food, [...validFoods, ...remainder], "Pilih makanan", previousFood);
+    if (previousFood && !validFoods.some((item) => item.nama === previousFood)) el.food.value = "";
+    updateRecommendation("drink");
+  } else {
+    fillSelect(el.food, makananMenu, "Pilih makanan", previousFood);
+    updateRecommendation("");
+  }
+  clearMessage();
+  updateSummary();
+}
+
+function resetChoices() {
+  el.food.value = "";
+  el.drink.value = "";
+  fillSelect(el.food, makananMenu, "Pilih makanan");
+  fillSelect(el.drink, minumanMenu, "Pilih minuman");
+  updateRecommendation("");
+  clearMessage();
+  updateSummary();
+}
+
+async function submitOrder(event) {
+  event.preventDefault();
+  clearMessage();
+  if (!updateSummary()) {
+    setMessage("Lengkapi nama serta pasangan makanan dan minuman yang sesuai sebelum mengirim.", "error");
+    return;
+  }
+
+  const { food, drink } = getSelectedItems();
+  const subtotal = food.harga + drink.harga;
+  const pajak = Math.round(subtotal * TAX_RATE);
+  const totalAkhir = subtotal + pajak;
+  if (subtotal !== TARGET_SUBTOTAL || totalAkhir !== TARGET_FINAL) {
+    setMessage("Pilihan berubah atau tidak valid. Periksa kembali pasangan menu sebelum mengirim.", "error");
+    updateSummary();
+    return;
+  }
+
+  const payload = {
+    nama: getOrderName(),
+    makanan: food.nama,
+    harga_makanan: food.harga,
+    minuman: drink.nama,
+    harga_minuman: drink.harga,
+    subtotal,
+    pajak,
+    total_akhir: totalAkhir
+  };
+
+  el.submit.disabled = true;
+  el.submit.classList.add("is-loading");
+  el.submit.setAttribute("aria-busy", "true");
+  el.submit.querySelector(".button-label").textContent = "Mengirim pesanan";
+
+  try {
+    const response = await fetch(GAS_URL, {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+
+    let result;
+    try {
+      result = await response.json();
+    } catch {
+      throw new Error("Respons server tidak dapat dibaca. Pesanan belum terkonfirmasi; periksa koneksi atau hubungi staf.");
     }
 
-    const payload = {
-        nama: namaPemesan,
-        makanan: elMakanan.value,
-        harga_makanan: hMakanan,
-        minuman: elMinuman.value,
-        harga_minuman: hMinuman,
-        total
-    };
-    
-    // UI Update
-    btnSubmit.classList.add('hidden');
-    document.getElementById('loading').classList.remove('hidden');
-    
-    fetch(GAS_URL, {
-        method: 'POST',
+    if (!response.ok) {
+      throw new Error(result?.pesan || result?.message || "Server belum dapat menerima pesanan. Silakan coba lagi.");
+    }
+    if (result?.status === "sukses") {
+      setMessage(result.pesan || result.message || "Pesanan berhasil dicatat. Terima kasih!", "success");
+    } else if (result?.status === "ditolak" || result?.status === "gagal") {
+      setMessage(result.pesan || result.message || "Pesanan belum berhasil dicatat. Silakan periksa pilihan lalu coba lagi.", "error");
+    } else {
+      setMessage("Respons server tidak dikenali. Pesanan belum terkonfirmasi; silakan cek ke staf sebelum mengirim ulang.", "error");
+    }
+  } catch (error) {
+    const networkIssue = error instanceof TypeError;
+    setMessage(networkIssue
+      ? "Koneksi atau izin CORS bermasalah. Pesanan belum dapat dikonfirmasi—jangan kirim ulang sebelum mengecek ke staf."
+      : (error.message || "Terjadi kendala saat mengirim. Pesanan belum terkonfirmasi."), "error");
+  } finally {
+    el.submit.classList.remove("is-loading");
+    el.submit.removeAttribute("aria-busy");
+    el.submit.querySelector(".button-label").textContent = "Kirim pesanan";
+    updateSummary();
+  }
+}
 
-        body: JSON.stringify(payload) 
-    })
-    .then(response => {
-        document.getElementById('loading').classList.add('hidden');
-        document.getElementById('success-msg').classList.remove('hidden');
-        
-        // Reset form setelah 3 detik
-        setTimeout(() => {
-            document.getElementById('orderForm').reset();
-            elMinuman.disabled = true;
-            elRecBox.classList.add('hidden');
-            elTotalHarga.textContent = "Rp 0";
-            elStatusTarget.textContent = "Belum Memenuhi Target";
-            elStatusTarget.className = "status-badge";
-            btnSubmit.disabled = true;
-            kalkulasiTotal();
-
-            btnSubmit.classList.remove('hidden');
-            document.getElementById('success-msg').classList.add('hidden');
-        }, 3000);
-    })
-    .catch(error => {
-        alert("Terjadi kesalahan koneksi!");
-        btnSubmit.classList.remove('hidden');
-        document.getElementById('loading').classList.add('hidden');
+function configurePosters() {
+  el.posterTabs.forEach((tab) => tab.addEventListener("click", () => {
+    el.posterTabs.forEach((item) => {
+      const active = item === tab;
+      item.classList.toggle("is-active", active);
+      item.setAttribute("aria-selected", String(active));
     });
-});
+    const src = tab.dataset.poster;
+    const label = tab.dataset.label;
+    const image = el.posterPreview.querySelector("img");
+    image.src = src;
+    image.alt = `Poster menu Frekuensi Kitchen & Space, ${label}`;
+    el.posterPreview.setAttribute("aria-label", `Perbesar poster ${label}`);
+    el.dialogImage.src = src;
+    el.dialogImage.alt = `Poster menu Frekuensi Kitchen & Space, ${label}, diperbesar`;
+  }));
 
-// Run Init
-init();
+  el.posterPreview.addEventListener("click", () => {
+    if (typeof el.dialog.showModal === "function") el.dialog.showModal();
+  });
+  el.dialog.querySelector(".dialog-close").addEventListener("click", () => el.dialog.close());
+  el.dialog.addEventListener("click", (event) => {
+    if (event.target === el.dialog) el.dialog.close();
+  });
+}
+
+fillSelect(el.food, makananMenu, "Pilih makanan");
+fillSelect(el.drink, minumanMenu, "Pilih minuman");
+el.nama.addEventListener("change", () => { setNameVisibility(); clearMessage(); });
+el.manualName.addEventListener("input", () => { updateSummary(); clearMessage(); });
+el.food.addEventListener("change", selectFood);
+el.drink.addEventListener("change", selectDrink);
+el.reset.addEventListener("click", resetChoices);
+el.form.addEventListener("submit", submitOrder);
+configurePosters();
+updateSummary();
