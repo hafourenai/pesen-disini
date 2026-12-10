@@ -42,10 +42,10 @@ const minumanMenu = [
 const el = {
   form: document.getElementById("orderForm"),
   nama: document.getElementById("nama"),
+  autocompleteList: document.getElementById("autocomplete-list"),
+  nameStatus: document.getElementById("name-status"),
   nameListMessage: document.getElementById("name-list-message"),
   retryNameList: document.getElementById("retry-name-list"),
-  manualGroup: document.getElementById("manual-name-group"),
-  manualName: document.getElementById("nama-baru"),
   food: document.getElementById("makanan"),
   drink: document.getElementById("minuman"),
   recommendation: document.getElementById("recommendation-box"),
@@ -63,33 +63,139 @@ const el = {
 };
 
 let pesertaDaftar = [];
+let isLoadingPeserta = true;
+let matchedPeserta = null;
 
 function findItem(menu, name) {
   return menu.find((item) => item.nama === name);
 }
 
-function renderDaftarNama(selectedValue = "") {
-  el.nama.replaceChildren(new Option("Pilih namamu", ""));
-  pesertaDaftar.forEach((item) => {
-    const option = document.createElement("option");
-    option.value = item.nama;
-    const statusLabel = item.status === "Sudah" ? "Sudah pesan" : "Belum pesan";
-    option.textContent = `${item.nama} — ${statusLabel}`;
-    el.nama.append(option);
+function findPeserta(inputName) {
+  const normalized = inputName.trim().toLowerCase();
+  return pesertaDaftar.find((p) => p.nama.toLowerCase() === normalized);
+}
+
+function validateNamaInput() {
+  const inputValue = el.nama.value.trim();
+  el.nameStatus.classList.remove("hidden", "valid", "invalid", "warning");
+  
+  if (!inputValue) {
+    matchedPeserta = null;
+    el.nameStatus.classList.add("hidden");
+    updateSummary();
+    return;
+  }
+
+  if (isLoadingPeserta) {
+    el.nameStatus.textContent = "Tunggu, daftar peserta sedang dimuat...";
+    el.nameStatus.classList.remove("hidden");
+    el.nameStatus.classList.add("warning");
+    matchedPeserta = null;
+    updateSummary();
+    return;
+  }
+
+  matchedPeserta = findPeserta(inputValue);
+  
+  if (matchedPeserta) {
+    el.nameStatus.classList.remove("hidden");
+    el.nameStatus.classList.add("valid");
+    if (matchedPeserta.status === "Sudah") {
+      el.nameStatus.textContent = "Nama terdaftar — Kamu sudah pernah memesan. Mengirim ulang akan memperbarui pesananmu.";
+    } else {
+      el.nameStatus.textContent = "Nama terdaftar";
+    }
+  } else {
+    el.nameStatus.classList.remove("hidden");
+    el.nameStatus.classList.add("invalid");
+    el.nameStatus.textContent = "Nama tidak ditemukan di daftar kehadiran. Pastikan penulisan nama lengkap sudah sesuai, atau hubungi Aldi jika namamu belum terdaftar.";
+  }
+  updateSummary();
+}
+
+function showAutocompleteSuggestions() {
+  const inputValue = el.nama.value.trim().toLowerCase();
+  
+  if (inputValue.length < 2 || isLoadingPeserta) {
+    el.autocompleteList.classList.add("hidden");
+    el.autocompleteList.replaceChildren();
+    return;
+  }
+
+  const matches = pesertaDaftar.filter((p) => p.nama.toLowerCase().includes(inputValue));
+  
+  if (!matches.length) {
+    el.autocompleteList.classList.add("hidden");
+    el.autocompleteList.replaceChildren();
+    return;
+  }
+
+  el.autocompleteList.replaceChildren();
+  matches.forEach((peserta, index) => {
+    const item = document.createElement("div");
+    item.className = "autocomplete-item";
+    item.setAttribute("role", "option");
+    item.setAttribute("data-index", index);
+    
+    const nameSpan = document.createElement("span");
+    nameSpan.className = "autocomplete-name";
+    nameSpan.textContent = peserta.nama;
+    
+    const statusSpan = document.createElement("span");
+    statusSpan.className = `autocomplete-status ${peserta.status === "Sudah" ? "sudah" : "belum"}`;
+    statusSpan.textContent = peserta.status === "Sudah" ? "Sudah pesan" : "Belum pesan";
+    
+    item.append(nameSpan, statusSpan);
+    item.addEventListener("click", () => selectAutocompleteName(peserta.nama));
+    el.autocompleteList.append(item);
   });
-  el.nama.append(new Option("+ Nama lain (Tambah baru)", "__NEW__"));
-  el.nama.disabled = false;
-  if (selectedValue && [...el.nama.options].some((option) => option.value === selectedValue)) {
-    el.nama.value = selectedValue;
+  
+  el.autocompleteList.classList.remove("hidden");
+}
+
+function selectAutocompleteName(nama) {
+  el.nama.value = nama;
+  el.autocompleteList.classList.add("hidden");
+  el.autocompleteList.replaceChildren();
+  validateNamaInput();
+  el.nama.focus();
+}
+
+function handleAutocompleteKeydown(event) {
+  const items = [...el.autocompleteList.querySelectorAll(".autocomplete-item")];
+  if (!items.length) return;
+  
+  const currentIndex = items.findIndex((item) => item.classList.contains("active"));
+  
+  if (event.key === "ArrowDown") {
+    event.preventDefault();
+    const nextIndex = currentIndex < items.length - 1 ? currentIndex + 1 : 0;
+    items.forEach((item, i) => item.classList.toggle("active", i === nextIndex));
+    items[nextIndex]?.scrollIntoView({ block: "nearest" });
+  } else if (event.key === "ArrowUp") {
+    event.preventDefault();
+    const prevIndex = currentIndex > 0 ? currentIndex - 1 : items.length - 1;
+    items.forEach((item, i) => item.classList.toggle("active", i === prevIndex));
+    items[prevIndex]?.scrollIntoView({ block: "nearest" });
+  } else if (event.key === "Enter" && currentIndex >= 0) {
+    event.preventDefault();
+    const activeName = items[currentIndex]?.querySelector(".autocomplete-name")?.textContent;
+    if (activeName) selectAutocompleteName(activeName);
+  } else if (event.key === "Escape") {
+    el.autocompleteList.classList.add("hidden");
+    el.autocompleteList.replaceChildren();
   }
 }
 
 async function loadDaftarNama(preferredName = "") {
-  const previousName = preferredName || el.nama.value;
+  isLoadingPeserta = true;
+  matchedPeserta = null;
   el.nama.disabled = true;
-  el.nama.replaceChildren(new Option("Memuat daftar nama...", ""));
-  el.nameListMessage.classList.add("hidden");
+  el.nameListMessage.textContent = "Memuat daftar peserta...";
+  el.nameListMessage.classList.remove("hidden");
+  el.nameStatus.classList.add("hidden");
   el.retryNameList.classList.add("hidden");
+  
   try {
     const response = await fetch(GAS_URL, { method: "GET" });
     if (!response.ok) throw new Error("Daftar nama belum dapat dimuat.");
@@ -98,16 +204,24 @@ async function loadDaftarNama(preferredName = "") {
       throw new Error("Format daftar nama dari server tidak sesuai.");
     }
     pesertaDaftar = data.peserta.filter((item) => item && typeof item.nama === "string" && item.nama.trim());
-    renderDaftarNama(previousName);
-    setNameVisibility();
+    isLoadingPeserta = false;
+    el.nama.disabled = false;
+    el.nameListMessage.classList.add("hidden");
+    
+    if (preferredName) {
+      el.nama.value = preferredName;
+      validateNamaInput();
+    }
   } catch (error) {
+    isLoadingPeserta = false;
     el.nama.disabled = true;
-    el.nama.replaceChildren(new Option("Daftar nama tidak tersedia", ""));
-    el.nameListMessage.textContent = "Tidak dapat memuat daftar nama. Periksa koneksi lalu coba muat ulang halaman.";
+    el.nameListMessage.textContent = "Tidak dapat memuat daftar peserta. Periksa koneksi lalu coba muat ulang.";
     el.nameListMessage.classList.remove("hidden");
     el.retryNameList.classList.remove("hidden");
   }
+  updateSummary();
 }
+
 
 function makeOption(item) {
   const option = document.createElement("option");
@@ -123,7 +237,7 @@ function fillSelect(select, menu, placeholder, selectedName = "") {
 }
 
 function getOrderName() {
-  return el.nama.value === "__NEW__" ? el.manualName.value.trim() : el.nama.value;
+  return matchedPeserta ? matchedPeserta.nama : "";
 }
 
 function getSelectedItems() {
@@ -167,8 +281,8 @@ function updateSummary() {
   el.summaryDrink.textContent = drink?.nama || "—";
 
   const subtotal = (food?.harga || 0) + (drink?.harga || 0);
-  const isComplete = Boolean(name && food && drink);
-  const isValid = isComplete && subtotal === TARGET_SUBTOTAL && Math.round(subtotal * TAX_RATE) === 5000 && subtotal + Math.round(subtotal * TAX_RATE) === TARGET_FINAL;
+  const isComplete = Boolean(name && food && drink && matchedPeserta);
+  const isValid = isComplete && subtotal === TARGET_SUBTOTAL && Math.round(subtotal * TAX_RATE) === 5000 && subtotal + Math.round(subtotal * TAX_RATE) === TARGET_FINAL && !isLoadingPeserta;
 
   el.status.classList.remove("ok", "error");
   if (isValid) {
@@ -194,14 +308,6 @@ function setMessage(message, type) {
 function clearMessage() {
   el.message.textContent = "";
   el.message.className = "form-message hidden";
-}
-
-function setNameVisibility() {
-  const isManual = el.nama.value === "__NEW__";
-  el.manualGroup.classList.toggle("hidden", !isManual);
-  el.manualName.required = isManual;
-  if (!isManual) el.manualName.value = "";
-  updateSummary();
 }
 
 function selectFood() {
@@ -300,7 +406,8 @@ async function submitOrder(event) {
     }
     if (result?.status === "sukses") {
       setMessage(result.pesan || result.message || "Pesanan berhasil dicatat. Terima kasih!", "success");
-      await loadDaftarNama(payload.nama);
+      const submittedName = payload.nama;
+      await loadDaftarNama(submittedName);
     } else if (result?.status === "ditolak" || result?.status === "gagal") {
       setMessage(result.pesan || result.message || "Pesanan belum berhasil dicatat. Silakan periksa pilihan lalu coba lagi.", "error");
     } else {
@@ -347,8 +454,18 @@ function configurePosters() {
 
 fillSelect(el.food, makananMenu, "Pilih makanan");
 fillSelect(el.drink, minumanMenu, "Pilih minuman");
-el.nama.addEventListener("change", () => { setNameVisibility(); clearMessage(); });
-el.manualName.addEventListener("input", () => { updateSummary(); clearMessage(); });
+el.nama.addEventListener("input", () => {
+  showAutocompleteSuggestions();
+  validateNamaInput();
+  clearMessage();
+});
+el.nama.addEventListener("blur", () => {
+  setTimeout(() => {
+    el.autocompleteList.classList.add("hidden");
+    el.autocompleteList.replaceChildren();
+  }, 200);
+});
+el.nama.addEventListener("keydown", handleAutocompleteKeydown);
 el.food.addEventListener("change", selectFood);
 el.drink.addEventListener("change", selectDrink);
 el.reset.addEventListener("click", resetChoices);

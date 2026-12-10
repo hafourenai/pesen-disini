@@ -53,15 +53,13 @@
         <form id="orderForm" novalidate>
           <div class="form-group">
             <label for="nama">Nama pemesan</label>
-            <select id="nama" name="nama" required disabled>
-              <option value="">Memuat daftar nama...</option>
-            </select>
+            <div class="autocomplete-wrapper">
+              <input id="nama" name="nama" type="text" autocomplete="off" placeholder="Ketik nama lengkap sesuai daftar hadir..." required>
+              <div id="autocomplete-list" class="autocomplete-list hidden" role="listbox"></div>
+            </div>
+            <p id="name-status" class="name-status hidden" role="status" aria-live="polite"></p>
             <p id="name-list-message" class="name-list-message hidden" role="status" aria-live="polite"></p>
             <button id="retry-name-list" class="text-button hidden" type="button">Coba muat ulang daftar</button>
-          </div>
-          <div class="form-group hidden" id="manual-name-group">
-            <label for="nama-baru">Nama baru</label>
-            <input id="nama-baru" name="nama-baru" type="text" maxlength="60" autocomplete="name" placeholder="Ketik namamu...">
           </div>
 
           <div class="selection-intro">
