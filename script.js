@@ -2,6 +2,8 @@ const GAS_URL = "https://script.google.com/macros/s/AKfycby8zw5RffYJnqr_BOt-WUL3
 const TAX_RATE = 0.10;
 const TARGET_SUBTOTAL = 50000;
 const TARGET_FINAL = 55000;
+const MAX_PROOF_BYTES = 5 * 1024 * 1024; // 5 MB batas sebelum kompresi
+const MAX_PDF_BYTES = 3 * 1024 * 1024;   // 3 MB batas untuk PDF
 
 const makananMenu = [
   { nama: "Indomie Goreng Telur", harga: 20000 },
@@ -49,9 +51,19 @@ const el = {
   food: document.getElementById("makanan"),
   drink: document.getElementById("minuman"),
   recommendation: document.getElementById("recommendation-box"),
+  proofInput: document.getElementById("bukti-bayar"),
+  uploadZone: document.getElementById("upload-zone"),
+  uploadEmpty: document.getElementById("upload-empty"),
+  uploadPreview: document.getElementById("upload-preview"),
+  uploadThumb: document.getElementById("upload-thumb"),
+  uploadFilename: document.getElementById("upload-filename"),
+  uploadFilesize: document.getElementById("upload-filesize"),
+  removeProof: document.getElementById("remove-proof"),
+  proofStatus: document.getElementById("proof-status"),
   summaryName: document.getElementById("summary-name"),
   summaryFood: document.getElementById("summary-food"),
   summaryDrink: document.getElementById("summary-drink"),
+  summaryProof: document.getElementById("summary-proof"),
   status: document.getElementById("status-target"),
   slide: document.getElementById("slide-submit"),
   knob: document.getElementById("slide-knob"),
@@ -71,6 +83,8 @@ const el = {
 let pesertaDaftar = [];
 let isLoadingPeserta = true;
 let matchedPeserta = null;
+let proofPayload = null; // { base64, mime, name, sizeLabel, previewUrl }
+let isProcessingProof = false;
 let slideEnabled = false;
 let slideBusy = false;
 let slideDragging = false;
@@ -123,7 +137,7 @@ async function completeSlide() {
   if (slideBusy) return;
   if (!slideEnabled) {
     shakeSlide();
-    setMessage("Lengkapi nama serta pasangan makanan dan minuman yang sesuai sebelum mengirim.", "error");
+    setMessage("Lengkapi nama, pasangan menu yang sesuai, dan bukti pembayaran sebelum mengirim.", "error");
     setSlideX(0);
     return;
   }
@@ -131,7 +145,7 @@ async function completeSlide() {
   setSlideX(slideMax());
   el.slide.classList.add("is-sending");
   el.slide.setAttribute("aria-busy", "true");
-  el.slideLabel.textContent = "Mengirim pesanan";
+  el.slideLabel.textContent = "Mengunggah & mengirim";
   try {
     await submitOrder();
   } finally {
@@ -148,7 +162,7 @@ function onKnobDown(event) {
   if (slideBusy) return;
   if (!slideEnabled) {
     shakeSlide();
-    setMessage("Lengkapi nama serta pasangan makanan dan minuman yang sesuai sebelum mengirim.", "error");
+    setMessage("Lengkapi nama, pasangan menu yang sesuai, dan bukti pembayaran sebelum mengirim.", "error");
     return;
   }
   slideDragging = true;
@@ -192,7 +206,7 @@ function findPeserta(inputName) {
 function validateNamaInput() {
   const inputValue = el.nama.value.trim();
   el.nameStatus.classList.remove("hidden", "valid", "invalid", "warning");
-  
+
   if (!inputValue) {
     matchedPeserta = null;
     el.nameStatus.classList.add("hidden");
@@ -210,12 +224,13 @@ function validateNamaInput() {
   }
 
   matchedPeserta = findPeserta(inputValue);
-  
+
   if (matchedPeserta) {
     el.nameStatus.classList.remove("hidden");
     el.nameStatus.classList.add("valid");
     if (matchedPeserta.status === "Sudah") {
-      el.nameStatus.textContent = "Nama terdaftar — Kamu sudah pernah memesan. Mengirim ulang akan memperbarui pesananmu.";
+      const payInfo = matchedPeserta.status_pembayaran ? ` (${matchedPeserta.status_pembayaran})` : "";
+      el.nameStatus.textContent = `Nama terdaftar — Kamu sudah pernah memesan${payInfo}. Mengirim ulang akan memperbarui pesanan & bukti bayarmu.`;
     } else {
       el.nameStatus.textContent = "Nama terdaftar";
     }
@@ -229,7 +244,7 @@ function validateNamaInput() {
 
 function showAutocompleteSuggestions() {
   const inputValue = el.nama.value.trim().toLowerCase();
-  
+
   if (inputValue.length < 2 || isLoadingPeserta) {
     el.autocompleteList.classList.add("hidden");
     el.autocompleteList.replaceChildren();
@@ -237,7 +252,7 @@ function showAutocompleteSuggestions() {
   }
 
   const matches = pesertaDaftar.filter((p) => p.nama.toLowerCase().includes(inputValue));
-  
+
   if (!matches.length) {
     el.autocompleteList.classList.add("hidden");
     el.autocompleteList.replaceChildren();
@@ -250,20 +265,20 @@ function showAutocompleteSuggestions() {
     item.className = "autocomplete-item";
     item.setAttribute("role", "option");
     item.setAttribute("data-index", index);
-    
+
     const nameSpan = document.createElement("span");
     nameSpan.className = "autocomplete-name";
     nameSpan.textContent = peserta.nama;
-    
+
     const statusSpan = document.createElement("span");
     statusSpan.className = `autocomplete-status ${peserta.status === "Sudah" ? "sudah" : "belum"}`;
     statusSpan.textContent = peserta.status === "Sudah" ? "Sudah pesan" : "Belum pesan";
-    
+
     item.append(nameSpan, statusSpan);
     item.addEventListener("click", () => selectAutocompleteName(peserta.nama));
     el.autocompleteList.append(item);
   });
-  
+
   el.autocompleteList.classList.remove("hidden");
 }
 
@@ -278,9 +293,9 @@ function selectAutocompleteName(nama) {
 function handleAutocompleteKeydown(event) {
   const items = [...el.autocompleteList.querySelectorAll(".autocomplete-item")];
   if (!items.length) return;
-  
+
   const currentIndex = items.findIndex((item) => item.classList.contains("active"));
-  
+
   if (event.key === "ArrowDown") {
     event.preventDefault();
     const nextIndex = currentIndex < items.length - 1 ? currentIndex + 1 : 0;
@@ -310,7 +325,7 @@ async function loadDaftarNama(preferredName = "") {
   el.nameListMessage.classList.add("hidden");
   el.nameStatus.classList.add("hidden");
   el.retryNameList.classList.add("hidden");
-  
+
   try {
     const response = await fetch(GAS_URL, { method: "GET" });
     if (!response.ok) throw new Error("Daftar nama belum dapat dimuat.");
@@ -324,7 +339,7 @@ async function loadDaftarNama(preferredName = "") {
     el.nameSkeleton.classList.add("hidden");
     el.nameLoadingSr.textContent = "";
     el.nameListMessage.classList.add("hidden");
-    
+
     if (preferredName) {
       el.nama.value = preferredName;
       validateNamaInput();
@@ -341,6 +356,163 @@ async function loadDaftarNama(preferredName = "") {
   updateSummary();
 }
 
+// ---------- Bukti pembayaran (tanpa API eksternal) ----------
+function formatBytes(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function setProofStatus(text, type) {
+  el.proofStatus.className = `name-status ${type}`;
+  el.proofStatus.textContent = text;
+}
+
+function clearProofStatus() {
+  el.proofStatus.className = "name-status hidden";
+  el.proofStatus.textContent = "";
+}
+
+function clearProofFile() {
+  if (proofPayload?.previewUrl) {
+    URL.revokeObjectURL(proofPayload.previewUrl);
+  }
+  proofPayload = null;
+  el.proofInput.value = "";
+  el.uploadZone.classList.remove("has-file");
+  el.uploadEmpty.classList.remove("hidden");
+  el.uploadPreview.classList.add("hidden");
+  el.uploadThumb.replaceChildren();
+  el.uploadFilename.textContent = "";
+  el.uploadFilesize.textContent = "";
+  clearProofStatus();
+  updateSummary();
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Gagal membaca file."));
+    reader.readAsDataURL(file);
+  });
+}
+
+function compressImageFile(file, maxDim = 1280, quality = 0.82) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        if (width >= height) {
+          height = Math.round((height * maxDim) / width);
+          width = maxDim;
+        } else {
+          width = Math.round((width * maxDim) / height);
+          height = maxDim;
+        }
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+      const dataUrl = canvas.toDataURL("image/jpeg", quality);
+      const base64 = dataUrl.split(",")[1] || "";
+      const approxBytes = Math.round((base64.length * 3) / 4);
+      resolve({ dataUrl, base64, mime: "image/jpeg", approxBytes });
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("File gambar tidak dapat diproses."));
+    };
+    img.src = objectUrl;
+  });
+}
+
+async function handleProofFile(file) {
+  if (!file) return;
+  clearMessage();
+  clearProofStatus();
+
+  const allowedTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp", "application/pdf"];
+  if (!allowedTypes.includes(file.type)) {
+    clearProofFile();
+    setProofStatus("Format file tidak didukung. Gunakan JPG, PNG, WEBP, atau PDF.", "invalid");
+    return;
+  }
+
+  if (file.size > MAX_PROOF_BYTES) {
+    clearProofFile();
+    setProofStatus("Ukuran file terlalu besar (maksimal 5 MB).", "invalid");
+    return;
+  }
+
+  if (file.type === "application/pdf" && file.size > MAX_PDF_BYTES) {
+    clearProofFile();
+    setProofStatus("Ukuran file PDF maksimal 3 MB.", "invalid");
+    return;
+  }
+
+  isProcessingProof = true;
+  setProofStatus("Memproses file bukti pembayaran...", "warning");
+  updateSummary();
+
+  try {
+    let base64 = "";
+    let mime = file.type;
+    let sizeLabel = formatBytes(file.size);
+    let previewUrl = "";
+
+    if (file.type === "application/pdf") {
+      const dataUrl = await readFileAsDataUrl(file);
+      base64 = String(dataUrl).split(",")[1] || "";
+    } else {
+      const compressed = await compressImageFile(file);
+      base64 = compressed.base64;
+      mime = compressed.mime;
+      sizeLabel = `${formatBytes(compressed.approxBytes)} (siap kirim)`;
+      previewUrl = URL.createObjectURL(file);
+    }
+
+    if (!base64) throw new Error("Data file kosong.");
+
+    proofPayload = {
+      base64,
+      mime,
+      name: file.name,
+      sizeLabel,
+      previewUrl
+    };
+
+    el.uploadThumb.replaceChildren();
+    if (previewUrl) {
+      const img = document.createElement("img");
+      img.src = previewUrl;
+      img.alt = `Pratinjau ${file.name}`;
+      el.uploadThumb.append(img);
+    } else {
+      el.uploadThumb.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M9 14h6M9 17h4"/></svg>';
+    }
+
+    el.uploadFilename.textContent = file.name;
+    el.uploadFilesize.textContent = sizeLabel;
+    el.uploadZone.classList.add("has-file");
+    el.uploadEmpty.classList.add("hidden");
+    el.uploadPreview.classList.remove("hidden");
+    setProofStatus("Bukti pembayaran siap dikirim bersama pesanan.", "valid");
+  } catch (error) {
+    clearProofFile();
+    setProofStatus(error.message || "Gagal memproses bukti pembayaran.", "invalid");
+  } finally {
+    isProcessingProof = false;
+    updateSummary();
+  }
+}
 
 function makeOption(item) {
   const option = document.createElement("option");
@@ -399,22 +571,32 @@ function updateSummary() {
   el.summaryName.textContent = name || "—";
   el.summaryFood.textContent = food?.nama || "—";
   el.summaryDrink.textContent = drink?.nama || "—";
+  el.summaryProof.textContent = proofPayload ? proofPayload.name : "Belum diunggah";
 
   const subtotal = (food?.harga || 0) + (drink?.harga || 0);
-  const isComplete = Boolean(name && food && drink && matchedPeserta);
-  const isValid = isComplete && subtotal === TARGET_SUBTOTAL && Math.round(subtotal * TAX_RATE) === 5000 && subtotal + Math.round(subtotal * TAX_RATE) === TARGET_FINAL && !isLoadingPeserta;
+  const isMenuValid = Boolean(name && food && drink && matchedPeserta) &&
+    subtotal === TARGET_SUBTOTAL &&
+    Math.round(subtotal * TAX_RATE) === 5000 &&
+    subtotal + Math.round(subtotal * TAX_RATE) === TARGET_FINAL &&
+    !isLoadingPeserta;
+  const hasProof = Boolean(proofPayload && proofPayload.base64) && !isProcessingProof;
+  const isValid = isMenuValid && hasProof;
 
   el.status.classList.remove("ok", "error");
   if (isValid) {
     el.status.classList.add("ok");
-    el.status.textContent = "Paket sesuai kriteria";
+    el.status.textContent = "Paket & bukti bayar siap dikirim";
+  } else if (isMenuValid && !hasProof) {
+    el.status.textContent = isProcessingProof
+      ? "Memproses bukti pembayaran..."
+      : "Unggah bukti pembayaran untuk melanjutkan";
   } else if (food && drink) {
     el.status.classList.add("error");
-    el.status.textContent = `Paket belum sesuai kriteria. Pilih pasangan menu yang tepat`;
+    el.status.textContent = "Paket belum sesuai kriteria. Pilih pasangan menu yang tepat";
   } else if (food || drink) {
     el.status.textContent = "Pilih satu makanan dan satu minuman";
   } else {
-    el.status.textContent = "Pilih makanan dan minuman";
+    el.status.textContent = "Pilih makanan, minuman, dan bukti bayar";
   }
   setSlideEnabled(isValid && !slideBusy);
   return isValid;
@@ -678,7 +860,7 @@ document.addEventListener("pointerdown", (event) => {
 async function submitOrder() {
   clearMessage();
   if (!updateSummary()) {
-    setMessage("Lengkapi nama serta pasangan makanan dan minuman yang sesuai sebelum mengirim.", "error");
+    setMessage("Lengkapi nama, pasangan menu yang sesuai, dan bukti pembayaran sebelum mengirim.", "error");
     return;
   }
 
@@ -700,7 +882,10 @@ async function submitOrder() {
     harga_minuman: drink.harga,
     subtotal,
     pajak,
-    total_akhir: totalAkhir
+    total_akhir: totalAkhir,
+    bukti_base64: proofPayload.base64,
+    bukti_mime: proofPayload.mime,
+    bukti_nama: proofPayload.name
   };
 
   try {
@@ -717,14 +902,15 @@ async function submitOrder() {
     }
 
     if (!response.ok) {
-      throw new Error(result?.pesan || result?.message || "Server belum dapat menerima pesanan. Silakan coba lagi.");
+      throw new Error(result?.pesan || result?.message || result?.error || "Server belum dapat menerima pesanan. Silakan coba lagi.");
     }
     if (result?.status === "sukses") {
-      setMessage(result.pesan || result.message || "Pesanan berhasil dicatat. Terima kasih!", "success");
+      setMessage(result.pesan || result.message || "Pesanan dan bukti pembayaran berhasil dicatat. Terima kasih!", "success");
       const submittedName = payload.nama;
+      clearProofFile();
       await loadDaftarNama(submittedName);
     } else if (result?.status === "ditolak" || result?.status === "gagal") {
-      setMessage(result.pesan || result.message || "Pesanan belum berhasil dicatat. Silakan periksa pilihan lalu coba lagi.", "error");
+      setMessage(result.pesan || result.message || result.error || "Pesanan belum berhasil dicatat. Silakan periksa pilihan lalu coba lagi.", "error");
     } else {
       setMessage("Respons server tidak dikenali. Pesanan belum terkonfirmasi; silakan chat Aldi sebelum mengirim ulang.", "error");
     }
@@ -791,6 +977,27 @@ el.food.addEventListener("change", selectFood);
 el.drink.addEventListener("change", selectDrink);
 el.reset.addEventListener("click", resetChoices);
 el.retryNameList.addEventListener("click", () => loadDaftarNama());
+el.proofInput.addEventListener("change", (event) => {
+  const file = event.target.files?.[0];
+  if (file) handleProofFile(file);
+});
+el.uploadZone.addEventListener("dragover", (event) => {
+  event.preventDefault();
+  el.uploadZone.classList.add("is-dragover");
+});
+el.uploadZone.addEventListener("dragleave", () => {
+  el.uploadZone.classList.remove("is-dragover");
+});
+el.uploadZone.addEventListener("drop", (event) => {
+  event.preventDefault();
+  el.uploadZone.classList.remove("is-dragover");
+  const file = event.dataTransfer?.files?.[0];
+  if (file) handleProofFile(file);
+});
+el.removeProof.addEventListener("click", () => {
+  clearProofFile();
+  el.proofInput.click();
+});
 el.form.addEventListener("submit", (event) => event.preventDefault());
 el.knob.addEventListener("pointerdown", onKnobDown);
 el.knob.addEventListener("pointermove", onKnobMove);
