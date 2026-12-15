@@ -35,8 +35,9 @@
           <button class="poster-tab is-active" type="button" role="tab" aria-selected="true" data-poster="menu1.jpeg" data-label="Seri 01">Seri 01</button>
           <button class="poster-tab" type="button" role="tab" aria-selected="false" data-poster="menu2.jpeg" data-label="Seri 02">Seri 02</button>
         </div>
-        <button class="poster-preview" type="button" aria-label="Perbesar poster Seri 01">
-          <img src="menu1.jpeg" alt="Poster menu Frekuensi Kitchen & Space, Seri 01" loading="lazy">
+        <button class="poster-preview is-loading" type="button" aria-label="Perbesar poster Seri 01">
+          <span class="poster-skeleton skeleton" aria-hidden="true"></span>
+          <img src="menu1.jpeg" alt="Poster menu Frekuensi Kitchen & Space, Seri 01">
           <span class="zoom-note">Ketuk poster untuk memperbesar</span>
         </button>
       </section>
@@ -55,16 +56,22 @@
             <label for="nama">Nama pemesan</label>
             <div class="autocomplete-wrapper">
               <input id="nama" name="nama" type="text" autocomplete="off" placeholder="Ketik nama lengkap sesuai daftar hadir..." required>
+              <div id="name-skeleton" class="skeleton skeleton-input hidden" aria-hidden="true"></div>
               <div id="autocomplete-list" class="autocomplete-list hidden" role="listbox"></div>
             </div>
             <p id="name-status" class="name-status hidden" role="status" aria-live="polite"></p>
             <p id="name-list-message" class="name-list-message hidden" role="status" aria-live="polite"></p>
+            <span id="name-loading-sr" class="sr-only" role="status" aria-live="polite"></span>
             <button id="retry-name-list" class="text-button hidden" type="button">Coba muat ulang daftar</button>
           </div>
 
           <div class="selection-intro">
             <span class="selection-kicker">Bebas mulai dari mana</span>
             <button id="resetChoices" class="text-button" type="button">Reset pilihan</button>
+          </div>
+          <div id="pairing-alert" class="pairing-alert" aria-live="polite">
+            <svg class="pairing-alert-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 10v4.5M12 17.5h.01"/></svg>
+            <p id="pairing-alert-text"><strong>Paket harus sesuai rekomendasi.</strong> Kalau kamu memprioritaskan makanan, minumannya yang menyesuaikan. Begitu juga sebaliknya.</p>
           </div>
           <div class="form-group">
             <label for="makanan"><span class="label-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 11h16c-.7 6-3.4 9-8 9s-7.3-3-8-9ZM7 11c.5-3 2.3-5 5-5s4.5 2 5 5M8 15h8M10 3v2m4-2v2"/></svg></span>Makanan utama</label>
@@ -90,9 +97,24 @@
             <p class="tax-note">Pilihan menu dicatat untuk pesananmu.</p>
           </section>
 
-          <button type="submit" id="submit-btn" disabled><span class="button-label">Kirim pesanan</span><span class="button-spinner" aria-hidden="true"></span></button>
+          <div id="slide-submit" class="slide is-disabled" aria-disabled="true">
+            <div class="slide-fill" aria-hidden="true"></div>
+            <span class="slide-label" id="slide-label">Geser untuk kirim pesanan</span>
+            <button type="button" id="slide-knob" class="slide-knob" aria-labelledby="slide-label" aria-describedby="slide-hint" aria-disabled="true">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 6 6-6 6M12 6l6 6-6 6"/></svg>
+            </button>
+          </div>
+          <p id="slide-hint" class="sr-only">Geser tombol ke kanan untuk mengirim pesanan, atau tekan Enter saat tombol terfokus.</p>
           <div id="form-message" class="form-message hidden" role="status" aria-live="polite"></div>
         </form>
+      </section>
+      <section class="location-card" aria-labelledby="location-heading">
+        <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+        <div class="location-text">
+          <p class="eyebrow">Lokasi</p>
+          <h2 id="location-heading">Frekuensi Kitchen &amp; Space</h2>
+        </div>
+        <a class="location-link" href="https://maps.app.goo.gl/HctgnrxpRLiRZKZT8" target="_blank" rel="noopener noreferrer">Buka Maps</a>
       </section>
       <p class="page-note">Utamakan Fungsi. Jadi Jangan Banyak Komenin Design</p>
     </div>

@@ -53,7 +53,13 @@ const el = {
   summaryFood: document.getElementById("summary-food"),
   summaryDrink: document.getElementById("summary-drink"),
   status: document.getElementById("status-target"),
-  submit: document.getElementById("submit-btn"),
+  slide: document.getElementById("slide-submit"),
+  knob: document.getElementById("slide-knob"),
+  slideLabel: document.getElementById("slide-label"),
+  nameSkeleton: document.getElementById("name-skeleton"),
+  nameLoadingSr: document.getElementById("name-loading-sr"),
+  pairingAlert: document.getElementById("pairing-alert"),
+  pairingAlertText: document.getElementById("pairing-alert-text"),
   message: document.getElementById("form-message"),
   reset: document.getElementById("resetChoices"),
   posterPreview: document.querySelector(".poster-preview"),
@@ -65,6 +71,114 @@ const el = {
 let pesertaDaftar = [];
 let isLoadingPeserta = true;
 let matchedPeserta = null;
+let slideEnabled = false;
+let slideBusy = false;
+let slideDragging = false;
+let slideStartX = 0;
+let slideX = 0;
+
+const DEFAULT_ALERT_HTML = "<strong>Paket harus sesuai rekomendasi.</strong> Kalau kamu memprioritaskan makanan, minumannya yang menyesuaikan. Begitu juga sebaliknya.";
+
+// ---------- Alert pairing ----------
+function setPairingAlert(type, message) {
+  el.pairingAlert.classList.toggle("is-warning", type === "warning");
+  el.pairingAlertText.replaceChildren();
+  if (type === "default") {
+    el.pairingAlertText.innerHTML = DEFAULT_ALERT_HTML;
+    return;
+  }
+  const strong = document.createElement("strong");
+  strong.textContent = message.title;
+  el.pairingAlertText.append(strong, ` ${message.body}`);
+}
+
+// ---------- Slide to send ----------
+function slideMax() {
+  const knobW = el.knob.offsetWidth;
+  const pad = parseFloat(getComputedStyle(el.slide).getPropertyValue("--pad")) || 3.5;
+  return Math.max(0, el.slide.clientWidth - knobW - pad * 2);
+}
+
+function setSlideX(x) {
+  slideX = x;
+  const max = slideMax();
+  el.slide.style.setProperty("--x", `${x}px`);
+  el.slide.style.setProperty("--p", max ? String(Math.min(1, x / max)) : "0");
+}
+
+function setSlideEnabled(enabled) {
+  slideEnabled = enabled;
+  el.slide.classList.toggle("is-disabled", !enabled);
+  el.slide.setAttribute("aria-disabled", String(!enabled));
+  el.knob.setAttribute("aria-disabled", String(!enabled));
+}
+
+function shakeSlide() {
+  el.slide.classList.remove("is-shake");
+  void el.slide.offsetWidth;
+  el.slide.classList.add("is-shake");
+}
+
+async function completeSlide() {
+  if (slideBusy) return;
+  if (!slideEnabled) {
+    shakeSlide();
+    setMessage("Lengkapi nama serta pasangan makanan dan minuman yang sesuai sebelum mengirim.", "error");
+    setSlideX(0);
+    return;
+  }
+  slideBusy = true;
+  setSlideX(slideMax());
+  el.slide.classList.add("is-sending");
+  el.slide.setAttribute("aria-busy", "true");
+  el.slideLabel.textContent = "Mengirim pesanan";
+  try {
+    await submitOrder();
+  } finally {
+    slideBusy = false;
+    el.slide.classList.remove("is-sending");
+    el.slide.removeAttribute("aria-busy");
+    el.slideLabel.textContent = "Geser untuk kirim pesanan";
+    setSlideX(0);
+    updateSummary();
+  }
+}
+
+function onKnobDown(event) {
+  if (slideBusy) return;
+  if (!slideEnabled) {
+    shakeSlide();
+    setMessage("Lengkapi nama serta pasangan makanan dan minuman yang sesuai sebelum mengirim.", "error");
+    return;
+  }
+  slideDragging = true;
+  slideStartX = event.clientX - slideX;
+  el.slide.classList.add("is-dragging");
+  el.knob.setPointerCapture(event.pointerId);
+}
+
+function onKnobMove(event) {
+  if (!slideDragging) return;
+  setSlideX(Math.min(Math.max(0, event.clientX - slideStartX), slideMax()));
+}
+
+function onKnobUp() {
+  if (!slideDragging) return;
+  slideDragging = false;
+  el.slide.classList.remove("is-dragging");
+  if (slideMax() > 0 && slideX >= slideMax() * 0.88) {
+    completeSlide();
+  } else {
+    setSlideX(0);
+  }
+}
+
+function onKnobKey(event) {
+  if (["Enter", " ", "ArrowRight"].includes(event.key)) {
+    event.preventDefault();
+    if (event.type === "keydown" && !event.repeat) completeSlide();
+  }
+}
 
 function findItem(menu, name) {
   return menu.find((item) => item.nama === name);
@@ -191,8 +305,9 @@ async function loadDaftarNama(preferredName = "") {
   isLoadingPeserta = true;
   matchedPeserta = null;
   el.nama.disabled = true;
-  el.nameListMessage.textContent = "Memuat daftar peserta...";
-  el.nameListMessage.classList.remove("hidden");
+  el.nameSkeleton.classList.remove("hidden");
+  el.nameLoadingSr.textContent = "Memuat daftar peserta";
+  el.nameListMessage.classList.add("hidden");
   el.nameStatus.classList.add("hidden");
   el.retryNameList.classList.add("hidden");
   
@@ -206,6 +321,8 @@ async function loadDaftarNama(preferredName = "") {
     pesertaDaftar = data.peserta.filter((item) => item && typeof item.nama === "string" && item.nama.trim());
     isLoadingPeserta = false;
     el.nama.disabled = false;
+    el.nameSkeleton.classList.add("hidden");
+    el.nameLoadingSr.textContent = "";
     el.nameListMessage.classList.add("hidden");
     
     if (preferredName) {
@@ -215,6 +332,8 @@ async function loadDaftarNama(preferredName = "") {
   } catch (error) {
     isLoadingPeserta = false;
     el.nama.disabled = true;
+    el.nameSkeleton.classList.add("hidden");
+    el.nameLoadingSr.textContent = "";
     el.nameListMessage.textContent = "Tidak dapat memuat daftar peserta. Periksa koneksi lalu coba muat ulang.";
     el.nameListMessage.classList.remove("hidden");
     el.retryNameList.classList.remove("hidden");
@@ -296,7 +415,7 @@ function updateSummary() {
   } else {
     el.status.textContent = "Pilih makanan dan minuman";
   }
-  el.submit.disabled = !isValid;
+  setSlideEnabled(isValid && !slideBusy);
   return isValid;
 }
 
@@ -319,9 +438,21 @@ function selectFood() {
     fillSelect(el.drink, [...validDrinks, ...remainder], "Pilih minuman", previousDrink);
     if (previousDrink && !validDrinks.some((item) => item.nama === previousDrink)) el.drink.value = "";
     updateRecommendation("food");
+    if (previousDrink && !validDrinks.some((item) => item.nama === previousDrink)) {
+      setPairingAlert("warning", {
+        title: "Minuman dikosongkan.",
+        body: `${previousDrink} tidak cocok dengan ${food.nama}. Karena kamu memprioritaskan makanan, pilih minuman sesuai rekomendasi.`
+      });
+    } else {
+      setPairingAlert("info", {
+        title: "Kamu memprioritaskan makanan.",
+        body: "Minumannya harus menyesuaikan dengan rekomendasi di bawah."
+      });
+    }
   } else {
     fillSelect(el.drink, minumanMenu, "Pilih minuman", previousDrink);
     updateRecommendation("");
+    setPairingAlert("default");
   }
   clearMessage();
   updateSummary();
@@ -336,9 +467,21 @@ function selectDrink() {
     fillSelect(el.food, [...validFoods, ...remainder], "Pilih makanan", previousFood);
     if (previousFood && !validFoods.some((item) => item.nama === previousFood)) el.food.value = "";
     updateRecommendation("drink");
+    if (previousFood && !validFoods.some((item) => item.nama === previousFood)) {
+      setPairingAlert("warning", {
+        title: "Makanan dikosongkan.",
+        body: `${previousFood} tidak cocok dengan ${drink.nama}. Karena kamu memprioritaskan minuman, pilih makanan sesuai rekomendasi.`
+      });
+    } else {
+      setPairingAlert("info", {
+        title: "Kamu memprioritaskan minuman.",
+        body: "Makanannya harus menyesuaikan dengan rekomendasi di bawah."
+      });
+    }
   } else {
     fillSelect(el.food, makananMenu, "Pilih makanan", previousFood);
     updateRecommendation("");
+    setPairingAlert("default");
   }
   clearMessage();
   updateSummary();
@@ -350,12 +493,12 @@ function resetChoices() {
   fillSelect(el.food, makananMenu, "Pilih makanan");
   fillSelect(el.drink, minumanMenu, "Pilih minuman");
   updateRecommendation("");
+  setPairingAlert("default");
   clearMessage();
   updateSummary();
 }
 
-async function submitOrder(event) {
-  event.preventDefault();
+async function submitOrder() {
   clearMessage();
   if (!updateSummary()) {
     setMessage("Lengkapi nama serta pasangan makanan dan minuman yang sesuai sebelum mengirim.", "error");
@@ -382,11 +525,6 @@ async function submitOrder(event) {
     pajak,
     total_akhir: totalAkhir
   };
-
-  el.submit.disabled = true;
-  el.submit.classList.add("is-loading");
-  el.submit.setAttribute("aria-busy", "true");
-  el.submit.querySelector(".button-label").textContent = "Mengirim pesanan";
 
   try {
     const response = await fetch(GAS_URL, {
@@ -418,11 +556,6 @@ async function submitOrder(event) {
     setMessage(networkIssue
       ? "Koneksi atau izin CORS bermasalah. Pesanan belum dapat dikonfirmasi—jangan kirim ulang sebelum chat Aldi."
       : (error.message || "Terjadi kendala saat mengirim. Pesanan belum terkonfirmasi."), "error");
-  } finally {
-    el.submit.classList.remove("is-loading");
-    el.submit.removeAttribute("aria-busy");
-    el.submit.querySelector(".button-label").textContent = "Kirim pesanan";
-    updateSummary();
   }
 }
 
@@ -436,12 +569,21 @@ function configurePosters() {
     const src = tab.dataset.poster;
     const label = tab.dataset.label;
     const image = el.posterPreview.querySelector("img");
-    image.src = src;
+    if (!image.src.endsWith(src)) {
+      el.posterPreview.classList.add("is-loading");
+      image.src = src;
+    }
     image.alt = `Poster menu Frekuensi Kitchen & Space, ${label}`;
     el.posterPreview.setAttribute("aria-label", `Perbesar poster ${label}`);
     el.dialogImage.src = src;
     el.dialogImage.alt = `Poster menu Frekuensi Kitchen & Space, ${label}, diperbesar`;
   }));
+
+  const posterImage = el.posterPreview.querySelector("img");
+  const posterDone = () => el.posterPreview.classList.remove("is-loading");
+  posterImage.addEventListener("load", posterDone);
+  posterImage.addEventListener("error", posterDone);
+  if (posterImage.complete && posterImage.naturalWidth) posterDone();
 
   el.posterPreview.addEventListener("click", () => {
     if (typeof el.dialog.showModal === "function") el.dialog.showModal();
@@ -470,7 +612,15 @@ el.food.addEventListener("change", selectFood);
 el.drink.addEventListener("change", selectDrink);
 el.reset.addEventListener("click", resetChoices);
 el.retryNameList.addEventListener("click", () => loadDaftarNama());
-el.form.addEventListener("submit", submitOrder);
+el.form.addEventListener("submit", (event) => event.preventDefault());
+el.knob.addEventListener("pointerdown", onKnobDown);
+el.knob.addEventListener("pointermove", onKnobMove);
+el.knob.addEventListener("pointerup", onKnobUp);
+el.knob.addEventListener("pointercancel", onKnobUp);
+el.knob.addEventListener("keydown", onKnobKey);
+el.knob.addEventListener("keyup", onKnobKey);
+el.knob.addEventListener("click", (event) => event.preventDefault());
+window.addEventListener("resize", () => { if (!slideBusy && !slideDragging) setSlideX(0); });
 configurePosters();
 updateSummary();
 if (document.readyState === "loading") {
