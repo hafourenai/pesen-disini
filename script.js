@@ -77,7 +77,7 @@ let slideDragging = false;
 let slideStartX = 0;
 let slideX = 0;
 
-const DEFAULT_ALERT_HTML = "<strong>Paket harus sesuai rekomendasi.</strong> Kalau kamu memprioritaskan makanan, minumannya yang menyesuaikan. Begitu juga sebaliknya.";
+const DEFAULT_ALERT_HTML = "<strong>Paket harus sesuai rekomendasi.</strong> Pilih makanan dulu, minuman otomatis menyesuaikan, atau sebaliknya. Mau ganti prioritas? Tekan Reset pilihan.";
 
 // ---------- Alert pairing ----------
 function setPairingAlert(type, message) {
@@ -353,6 +353,7 @@ function fillSelect(select, menu, placeholder, selectedName = "") {
   select.replaceChildren(new Option(placeholder, ""));
   menu.forEach((item) => select.append(makeOption(item)));
   select.value = menu.some((item) => item.nama === selectedName) ? selectedName : "";
+  refreshDropdown(select);
 }
 
 function getOrderName() {
@@ -429,74 +430,250 @@ function clearMessage() {
   el.message.className = "form-message hidden";
 }
 
-function selectFood() {
-  const food = findItem(makananMenu, el.food.value);
-  const previousDrink = el.drink.value;
-  if (food) {
-    const validDrinks = minumanMenu.filter((item) => food.harga + item.harga === TARGET_SUBTOTAL);
-    const remainder = minumanMenu.filter((item) => !validDrinks.includes(item));
-    fillSelect(el.drink, [...validDrinks, ...remainder], "Pilih minuman", previousDrink);
-    if (previousDrink && !validDrinks.some((item) => item.nama === previousDrink)) el.drink.value = "";
-    updateRecommendation("food");
-    if (previousDrink && !validDrinks.some((item) => item.nama === previousDrink)) {
-      setPairingAlert("warning", {
-        title: "Minuman dikosongkan.",
-        body: `${previousDrink} tidak cocok dengan ${food.nama}. Karena kamu memprioritaskan makanan, pilih minuman sesuai rekomendasi.`
-      });
-    } else {
-      setPairingAlert("info", {
-        title: "Kamu memprioritaskan makanan.",
-        body: "Minumannya harus menyesuaikan dengan rekomendasi di bawah."
-      });
-    }
+// ---------- Prioritas & penyaringan menu ----------
+let anchor = ""; // "food" | "drink" | "" — pilihan pertama mengunci prioritas
+
+function handleChange(kind) {
+  const isFood = kind === "food";
+  const sel = isFood ? el.food : el.drink;
+  const other = isFood ? el.drink : el.food;
+  const selMenu = isFood ? makananMenu : minumanMenu;
+  const otherMenu = isFood ? minumanMenu : makananMenu;
+  const otherPlaceholder = isFood ? "Pilih minuman" : "Pilih makanan";
+  const otherNoun = isFood ? "Minuman" : "Makanan";
+  const selNoun = isFood ? "makanan" : "minuman";
+  const item = findItem(selMenu, sel.value);
+
+  if (!item) { resetChoices(); return; }
+
+  // Pilihan di daftar yang sudah disaring: tidak mengubah prioritas
+  if (anchor && anchor !== kind) {
+    clearMessage();
+    updateSummary();
+    return;
+  }
+
+  anchor = kind;
+  const previousOther = other.value;
+  const valid = otherMenu.filter((m) => item.harga + m.harga === TARGET_SUBTOTAL);
+  fillSelect(other, valid, otherPlaceholder, previousOther);
+  setDropdownFiltered(other, true);
+  updateRecommendation(kind);
+
+  if (previousOther && other.value === "") {
+    setPairingAlert("warning", {
+      title: `${otherNoun} dikosongkan.`,
+      body: `${previousOther} tidak cocok dengan ${item.nama}. Pilih ulang dari daftar yang sudah disaring.`
+    });
   } else {
-    fillSelect(el.drink, minumanMenu, "Pilih minuman", previousDrink);
-    updateRecommendation("");
-    setPairingAlert("default");
+    setPairingAlert("info", {
+      title: `Kamu memprioritaskan ${selNoun}.`,
+      body: `Daftar ${otherNoun.toLowerCase()} sudah disaring, hanya yang cocok yang tampil. Tekan reset untuk mengubah prioritas`
+    });
   }
   clearMessage();
   updateSummary();
 }
 
-function selectDrink() {
-  const drink = findItem(minumanMenu, el.drink.value);
-  const previousFood = el.food.value;
-  if (drink) {
-    const validFoods = makananMenu.filter((item) => item.harga + drink.harga === TARGET_SUBTOTAL);
-    const remainder = makananMenu.filter((item) => !validFoods.includes(item));
-    fillSelect(el.food, [...validFoods, ...remainder], "Pilih makanan", previousFood);
-    if (previousFood && !validFoods.some((item) => item.nama === previousFood)) el.food.value = "";
-    updateRecommendation("drink");
-    if (previousFood && !validFoods.some((item) => item.nama === previousFood)) {
-      setPairingAlert("warning", {
-        title: "Makanan dikosongkan.",
-        body: `${previousFood} tidak cocok dengan ${drink.nama}. Karena kamu memprioritaskan minuman, pilih makanan sesuai rekomendasi.`
-      });
-    } else {
-      setPairingAlert("info", {
-        title: "Kamu memprioritaskan minuman.",
-        body: "Makanannya harus menyesuaikan dengan rekomendasi di bawah."
-      });
-    }
-  } else {
-    fillSelect(el.food, makananMenu, "Pilih makanan", previousFood);
-    updateRecommendation("");
-    setPairingAlert("default");
-  }
-  clearMessage();
-  updateSummary();
-}
+function selectFood() { handleChange("food"); }
+function selectDrink() { handleChange("drink"); }
 
 function resetChoices() {
-  el.food.value = "";
-  el.drink.value = "";
+  anchor = "";
   fillSelect(el.food, makananMenu, "Pilih makanan");
   fillSelect(el.drink, minumanMenu, "Pilih minuman");
+  setDropdownFiltered(el.food, false);
+  setDropdownFiltered(el.drink, false);
   updateRecommendation("");
   setPairingAlert("default");
   clearMessage();
   updateSummary();
 }
+
+// ---------- Dropdown kustom beranimasi ----------
+const dropdowns = new Map();
+const CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+
+function createDropdown(select) {
+  const group = select.closest(".form-group");
+  const label = group.querySelector("label");
+  label.id = `${select.id}-label`;
+
+  const wrap = document.createElement("div");
+  wrap.className = "dropdown";
+
+  const trigger = document.createElement("button");
+  trigger.type = "button";
+  trigger.className = "dropdown-trigger";
+  trigger.id = `${select.id}-trigger`;
+  trigger.setAttribute("role", "combobox");
+  trigger.setAttribute("aria-haspopup", "listbox");
+  trigger.setAttribute("aria-expanded", "false");
+  trigger.setAttribute("aria-controls", `${select.id}-menu`);
+
+  const valueEl = document.createElement("span");
+  valueEl.className = "dropdown-value";
+  valueEl.id = `${select.id}-value`;
+  const tag = document.createElement("span");
+  tag.className = "dropdown-tag";
+  tag.textContent = "Cocok";
+  const chevron = document.createElement("span");
+  chevron.className = "dropdown-chevron";
+  chevron.innerHTML = CHEVRON;
+  trigger.append(valueEl, tag, chevron);
+  trigger.setAttribute("aria-labelledby", `${label.id} ${valueEl.id}`);
+
+  const menu = document.createElement("ul");
+  menu.className = "dropdown-menu";
+  menu.id = `${select.id}-menu`;
+  menu.setAttribute("role", "listbox");
+  menu.setAttribute("aria-labelledby", label.id);
+
+  wrap.append(trigger, menu);
+  select.classList.add("native-select");
+  select.tabIndex = -1;
+  select.setAttribute("aria-hidden", "true");
+  select.after(wrap);
+
+  const state = { select, wrap, trigger, valueEl, menu, active: -1, open: false };
+  dropdowns.set(select, state);
+
+  label.addEventListener("click", (event) => { event.preventDefault(); trigger.focus(); });
+  trigger.addEventListener("click", () => (state.open ? closeDropdown(state) : openDropdown(state)));
+  trigger.addEventListener("keydown", (event) => dropdownKeydown(event, state));
+  menu.addEventListener("click", (event) => {
+    const li = event.target.closest(".dropdown-item");
+    if (li) chooseDropdown(state, li.dataset.value);
+  });
+  menu.addEventListener("pointermove", (event) => {
+    const li = event.target.closest(".dropdown-item");
+    if (li) setActive(state, Number(li.dataset.index), false);
+  });
+  refreshDropdown(select);
+}
+
+function dropdownItems(state) {
+  return [...state.menu.querySelectorAll(".dropdown-item")];
+}
+
+function refreshDropdown(select) {
+  const state = dropdowns.get(select);
+  if (!state) return;
+  const placeholder = select.options[0]?.textContent || "";
+  const options = [...select.options].filter((o) => o.value !== "");
+  state.menu.replaceChildren();
+  options.forEach((option, index) => {
+    const li = document.createElement("li");
+    li.className = "dropdown-item";
+    li.id = `${select.id}-opt-${index}`;
+    li.setAttribute("role", "option");
+    li.dataset.value = option.value;
+    li.dataset.index = String(index);
+    li.style.setProperty("--i", String(index));
+    const selected = option.value === select.value;
+    li.setAttribute("aria-selected", String(selected));
+    const text = document.createElement("span");
+    text.textContent = option.textContent;
+    const check = document.createElement("span");
+    check.className = "dropdown-check";
+    check.innerHTML = CHECK;
+    li.append(text, check);
+    state.menu.append(li);
+  });
+  if (!options.length) {
+    const empty = document.createElement("li");
+    empty.className = "dropdown-empty";
+    empty.setAttribute("role", "presentation");
+    empty.textContent = "Tidak ada menu yang cocok";
+    state.menu.append(empty);
+  }
+  const chosen = select.value ? select.selectedOptions[0]?.textContent : "";
+  state.valueEl.textContent = chosen || placeholder;
+  state.wrap.classList.toggle("has-value", Boolean(chosen));
+  state.active = -1;
+  state.trigger.removeAttribute("aria-activedescendant");
+}
+
+function setDropdownFiltered(select, filtered) {
+  const state = dropdowns.get(select);
+  if (!state) return;
+  state.wrap.classList.toggle("is-filtered", filtered);
+  state.wrap.classList.remove("is-flash");
+  if (filtered) {
+    void state.wrap.offsetWidth;
+    state.wrap.classList.add("is-flash");
+  }
+}
+
+function setActive(state, index, scroll = true) {
+  const items = dropdownItems(state);
+  items.forEach((item, i) => item.classList.toggle("is-active", i === index));
+  state.active = index;
+  const current = items[index];
+  if (current) {
+    state.trigger.setAttribute("aria-activedescendant", current.id);
+    if (scroll) current.scrollIntoView({ block: "nearest" });
+  } else {
+    state.trigger.removeAttribute("aria-activedescendant");
+  }
+}
+
+function openDropdown(state) {
+  dropdowns.forEach((other) => { if (other !== state && other.open) closeDropdown(other); });
+  if (state.select.disabled) return;
+  const rect = state.trigger.getBoundingClientRect();
+  const spaceBelow = window.innerHeight - rect.bottom;
+  const spaceAbove = rect.top;
+  state.wrap.classList.toggle("drop-up", spaceBelow < 270 && spaceAbove > spaceBelow);
+  state.open = true;
+  state.wrap.classList.add("is-open");
+  state.trigger.setAttribute("aria-expanded", "true");
+  const items = dropdownItems(state);
+  const selectedIndex = items.findIndex((item) => item.getAttribute("aria-selected") === "true");
+  setActive(state, selectedIndex >= 0 ? selectedIndex : (items.length ? 0 : -1));
+}
+
+function closeDropdown(state) {
+  state.open = false;
+  state.wrap.classList.remove("is-open");
+  state.trigger.setAttribute("aria-expanded", "false");
+  state.trigger.removeAttribute("aria-activedescendant");
+}
+
+function chooseDropdown(state, value) {
+  state.select.value = value;
+  refreshDropdown(state.select);
+  closeDropdown(state);
+  state.wrap.classList.remove("is-picked");
+  void state.wrap.offsetWidth;
+  state.wrap.classList.add("is-picked");
+  state.select.dispatchEvent(new Event("change", { bubbles: true }));
+  state.trigger.focus();
+}
+
+function dropdownKeydown(event, state) {
+  const items = dropdownItems(state);
+  const key = event.key;
+  if (!state.open) {
+    if (["ArrowDown", "ArrowUp", "Enter", " "].includes(key)) {
+      event.preventDefault();
+      openDropdown(state);
+    }
+    return;
+  }
+  if (key === "ArrowDown") { event.preventDefault(); setActive(state, items.length ? (state.active + 1) % items.length : -1); }
+  else if (key === "ArrowUp") { event.preventDefault(); setActive(state, items.length ? (state.active - 1 + items.length) % items.length : -1); }
+  else if (key === "Home") { event.preventDefault(); setActive(state, 0); }
+  else if (key === "End") { event.preventDefault(); setActive(state, items.length - 1); }
+  else if (key === "Enter" || key === " ") { event.preventDefault(); if (items[state.active]) chooseDropdown(state, items[state.active].dataset.value); }
+  else if (key === "Escape") { event.preventDefault(); closeDropdown(state); }
+  else if (key === "Tab") { closeDropdown(state); }
+}
+
+document.addEventListener("pointerdown", (event) => {
+  dropdowns.forEach((state) => { if (state.open && !state.wrap.contains(event.target)) closeDropdown(state); });
+});
 
 async function submitOrder() {
   clearMessage();
@@ -594,6 +771,8 @@ function configurePosters() {
   });
 }
 
+createDropdown(el.food);
+createDropdown(el.drink);
 fillSelect(el.food, makananMenu, "Pilih makanan");
 fillSelect(el.drink, minumanMenu, "Pilih minuman");
 el.nama.addEventListener("input", () => {
