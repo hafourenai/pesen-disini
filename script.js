@@ -5,41 +5,9 @@ const TARGET_FINAL = 55000;
 const MAX_PROOF_BYTES = 5 * 1024 * 1024; // 5 MB batas sebelum kompresi
 const MAX_PDF_BYTES = 3 * 1024 * 1024;   // 3 MB batas untuk PDF
 
-const makananMenu = [
-  { nama: "Indomie Goreng Telur", harga: 20000 },
-  { nama: "Ramen Spicy", harga: 25000 },
-  { nama: "Ramen Creamy", harga: 25000 },
-  { nama: "Nasi Goreng", harga: 28000 },
-  { nama: "Mie Goreng Frekuensi", harga: 28000 },
-  { nama: "Kwetiau Goreng", harga: 28000 },
-  { nama: "Chicken Katsu", harga: 30000 },
-  { nama: "Chicken Teriyaki", harga: 30000 },
-  { nama: "Sate Taichan", harga: 30000 },
-  { nama: "Nasi Ayam Rica", harga: 35000 },
-  { nama: "Nasi Tuna Rica", harga: 35000 },
-  { nama: "Nasi Ayam Lengkuas", harga: 35000 },
-  { nama: "Nasi Paru Lengkuas", harga: 35000 },
-  { nama: "Mie Ayam Chili Oil", harga: 35000 },
-  { nama: "Burger & Kentang", harga: 35000 },
-  { nama: "Dry Beef Ramen", harga: 40000 }
-];
-
-const minumanMenu = [
-  { nama: "Air Mineral", harga: 10000 },
-  { nama: "Ice/Hot Tea", harga: 15000 },
-  { nama: "Ice/Hot Lemon Tea", harga: 20000 },
-  { nama: "Ice/Hot Tea Jumbo", harga: 20000 },
-  { nama: "Jeruk Panas", harga: 20000 },
-  { nama: "Honey Lemon Ginger Tea", harga: 22000 },
-  { nama: "Kopi Sinyal", harga: 25000 },
-  { nama: "Ice/Hot Café Latte", harga: 25000 },
-  { nama: "Ice/Hot Cappucino", harga: 25000 },
-  { nama: "Vietnam Drip", harga: 25000 },
-  { nama: "Ice/Hot Tea 1 Liter", harga: 25000 },
-  { nama: "Kopi Gelombang", harga: 30000 },
-  { nama: "Ice/Hot Mocchacino", harga: 30000 },
-  { nama: "Coffee Rum Latte", harga: 30000 }
-];
+let makananMenu = [];
+let minumanMenu = [];
+let paketMenu = [];
 
 const el = {
   form: document.getElementById("orderForm"),
@@ -330,10 +298,15 @@ async function loadDaftarNama(preferredName = "") {
     const response = await fetch(GAS_URL, { method: "GET" });
     if (!response.ok) throw new Error("Daftar nama belum dapat dimuat.");
     const data = await response.json();
-    if (data?.status !== "sukses" || !Array.isArray(data.peserta)) {
-      throw new Error("Format daftar nama dari server tidak sesuai.");
+    if (data?.status !== "sukses" || !Array.isArray(data.peserta) ||
+        !Array.isArray(data.makanan) || !Array.isArray(data.minuman) || !Array.isArray(data.paket)) {
+      throw new Error("Format data menu dan peserta dari server tidak sesuai.");
     }
     pesertaDaftar = data.peserta.filter((item) => item && typeof item.nama === "string" && item.nama.trim());
+    makananMenu = data.makanan.filter((item) => item && typeof item.nama === "string" && Number.isFinite(Number(item.harga)));
+    minumanMenu = data.minuman.filter((item) => item && typeof item.nama === "string" && Number.isFinite(Number(item.harga)));
+    paketMenu = data.paket.filter((item) => item && typeof item.makanan === "string" && typeof item.minuman === "string");
+    resetChoices();
     isLoadingPeserta = false;
     el.nama.disabled = false;
     el.nameSkeleton.classList.add("hidden");
@@ -549,7 +522,10 @@ function updateRecommendation(anchor) {
 
   const source = anchor === "food" ? food : drink;
   const oppositeMenu = anchor === "food" ? minumanMenu : makananMenu;
-  const matches = oppositeMenu.filter((item) => source.harga + item.harga === TARGET_SUBTOTAL);
+  const matches = paketMenu
+    .filter((paket) => anchor === "food" ? paket.makanan === food.nama : paket.minuman === drink.nama)
+    .map((paket) => findItem(oppositeMenu, anchor === "food" ? paket.minuman : paket.makanan))
+    .filter(Boolean);
   const targetLabel = anchor === "food" ? "minuman" : "makanan";
 
   el.recommendation.classList.remove("hidden");
@@ -637,7 +613,11 @@ function handleChange(kind) {
 
   anchor = kind;
   const previousOther = other.value;
-  const valid = otherMenu.filter((m) => item.harga + m.harga === TARGET_SUBTOTAL);
+  const validPairs = paketMenu.filter((paket) => isFood
+    ? paket.makanan === item.nama
+    : paket.minuman === item.nama);
+  const validNames = new Set(validPairs.map((paket) => isFood ? paket.minuman : paket.makanan));
+  const valid = otherMenu.filter((menuItem) => validNames.has(menuItem.nama));
   fillSelect(other, valid, otherPlaceholder, previousOther);
   setDropdownFiltered(other, true);
   updateRecommendation(kind);
